@@ -1,8 +1,5 @@
-{ pkgs }:
+{ pkgs, buildToolsVersion }:
 let
-  # AGP 9.5's default build-tools.
-  buildToolsVersion = "36.0.0";
-
   hostShell = pkgs.mkShell {
     packages = with pkgs; [
       cargo

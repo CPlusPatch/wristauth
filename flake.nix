@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       forAllSystems = nixpkgs.lib.genAttrs [
         "x86_64-linux"
@@ -20,9 +20,35 @@
             android_sdk.accept_license = true;
           };
         };
+      # AGP 9.5's default build-tools.
+      buildToolsVersion = "36.0.0";
     in
     {
-      devShells = forAllSystems (system: import ./nix/devshells.nix { pkgs = pkgsFor system; });
+      checks = forAllSystems (
+        system:
+        import ./nix/proto-tests.nix {
+          pkgs = pkgsFor system;
+          inherit buildToolsVersion;
+        }
+      );
+
+      packages = forAllSystems (system: {
+        testvectors-check = (pkgsFor system).linkFarm "wristauth-testvectors-check" self.checks.${system};
+      });
+
+      # Run from the repo root: the script writes nix/gradle-deps.json relative to the working directory.
+      apps.x86_64-linux.update-gradle-deps = {
+        type = "app";
+        program = "${self.checks.x86_64-linux.proto-kotlin.mitmCache.updateScript}";
+      };
+
+      devShells = forAllSystems (
+        system:
+        import ./nix/devshells.nix {
+          pkgs = pkgsFor system;
+          inherit buildToolsVersion;
+        }
+      );
       formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
     };
 }
