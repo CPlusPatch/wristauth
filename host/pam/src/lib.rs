@@ -7,6 +7,7 @@ pub mod flow;
 pub mod key;
 pub mod log;
 pub mod ntfy;
+pub mod seat;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -28,7 +29,13 @@ pub fn run(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
     watchdog: impl FnOnce(Duration),
 ) -> ExitCode {
-    let result = try_run_with(vars, Path::new(CONFIG_PATH), Path::new(KEYS_DIR), watchdog);
+    let result = try_run_with(
+        vars,
+        Path::new(CONFIG_PATH),
+        Path::new(KEYS_DIR),
+        watchdog,
+        seat::check,
+    );
 
     match result {
         Ok(Outcome::Approved) => ExitCode::SUCCESS,
@@ -41,21 +48,22 @@ pub fn run(
     }
 }
 
-/// `run` with the config path and keys directory given, so tests can point elsewhere.
+/// `run` with the config path, keys directory and seat check given, so tests can replace them.
+/// `check_seat` runs only when the config requires a local seat.
 pub fn try_run_with(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
     config_path: &Path,
     keys_dir: &Path,
     watchdog: impl FnOnce(Duration),
+    check_seat: impl FnOnce(&PamEnv) -> Result<(), Error>,
 ) -> Result<Outcome, Error> {
     let env = PamEnv::from_vars(vars)?;
     let cfg = Config::load(config_path)?;
 
     watchdog(Duration::from_secs(cfg.timeout_secs + WATCHDOG_SLACK_SECS));
 
-    // The seat check isn't implemented yet, so fail closed.
     if cfg.require_local_seat {
-        return Err(Error::SeatCheckUnavailable);
+        check_seat(&env)?;
     }
 
     let Some(spki) = load_key(keys_dir, &env.user)? else {

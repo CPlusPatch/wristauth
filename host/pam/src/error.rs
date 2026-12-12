@@ -3,6 +3,7 @@ use std::io;
 use std::path::PathBuf;
 
 use crate::env::EnvError;
+use crate::seat::SeatError;
 
 #[derive(Debug)]
 pub enum Error {
@@ -16,7 +17,7 @@ pub enum Error {
     Stream(io::Error),
     /// The stored key is unusable.
     Proto(wristauth_proto::Error),
-    SeatCheckUnavailable,
+    Seat(SeatError),
     NoKey(String),
 }
 
@@ -32,7 +33,7 @@ impl fmt::Display for Error {
             Self::Http(err) => write!(f, "ntfy request failed: {}", http_summary(err)),
             Self::Stream(err) => write!(f, "response stream failed: {}", err.kind()),
             Self::Proto(err) => write!(f, "{err}"),
-            Self::SeatCheckUnavailable => f.write_str("local seat check unavailable"),
+            Self::Seat(err) => write!(f, "seat check failed: {err}"),
             Self::NoKey(user) => write!(f, "no enrolled key for user {user}"),
         }
     }
@@ -52,6 +53,12 @@ impl std::error::Error for Error {}
 impl From<EnvError> for Error {
     fn from(err: EnvError) -> Self {
         Self::Env(err)
+    }
+}
+
+impl From<SeatError> for Error {
+    fn from(err: SeatError) -> Self {
+        Self::Seat(err)
     }
 }
 

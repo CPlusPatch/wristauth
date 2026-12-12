@@ -24,6 +24,7 @@ serde_json = "1"
 toml = "1.2"
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 wristauth-proto = { path = "../proto" }
+zbus = { version = "6.6", default-features = false, features = ["default-rt"] }
 
 [dev-dependencies]
 p256 = { version = "0.14", features = ["alloc", "ecdsa", "pkcs8"] }

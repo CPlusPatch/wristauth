@@ -1,10 +1,12 @@
 //! Tests of the `run` setup steps that fail before any network use.
 
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use wristauth_pam::seat::SeatError;
 use wristauth_pam::{Error, try_run_with};
 
 fn vars() -> Vec<(OsString, OsString)> {
@@ -47,23 +49,54 @@ write_token = "tk_write"
     (config, keys)
 }
 
+/// A seat check that always passes.
+fn seat_ok(_: &wristauth_pam::PamEnv) -> Result<(), Error> {
+    Ok(())
+}
+
 #[test]
-fn required_seat_check_fails_closed() {
+fn required_seat_check_failure_propagates() {
     let (config, keys) = setup("seat", true);
 
-    let result = try_run_with(vars(), &config, &keys, |_| {});
+    let result = try_run_with(
+        vars(),
+        &config,
+        &keys,
+        |_| {},
+        |_| Err(Error::Seat(SeatError::NotLocal)),
+    );
 
     assert!(
-        matches!(result, Err(Error::SeatCheckUnavailable)),
+        matches!(result, Err(Error::Seat(SeatError::NotLocal))),
         "{result:?}"
     );
+}
+
+#[test]
+fn seat_check_is_skipped_when_not_required() {
+    let (config, keys) = setup("noseat", false);
+    let called = Cell::new(false);
+
+    let _ = try_run_with(
+        vars(),
+        &config,
+        &keys,
+        |_| {},
+        |_| {
+            called.set(true);
+
+            Ok(())
+        },
+    );
+
+    assert!(!called.get());
 }
 
 #[test]
 fn missing_key_fails_without_network() {
     let (config, keys) = setup("nokey", false);
 
-    let result = try_run_with(vars(), &config, &keys, |_| {});
+    let result = try_run_with(vars(), &config, &keys, |_| {}, seat_ok);
 
     assert!(
         matches!(&result, Err(Error::NoKey(user)) if user == "jesse"),
@@ -76,7 +109,7 @@ fn watchdog_gets_the_timeout_plus_five_seconds() {
     let (config, keys) = setup("watchdog", true);
     let mut limit = None;
 
-    let _ = try_run_with(vars(), &config, &keys, |d| limit = Some(d));
+    let _ = try_run_with(vars(), &config, &keys, |d| limit = Some(d), seat_ok);
 
     assert_eq!(limit, Some(Duration::from_secs(17)));
 }
@@ -87,7 +120,13 @@ fn rejected_environment_fails_before_reading_the_config() {
     let mut vars = vars();
     vars.push(("PAM_RHOST".into(), "10.0.0.1".into()));
 
-    let result = try_run_with(vars, &missing, &missing, |_| panic!("watchdog started"));
+    let result = try_run_with(
+        vars,
+        &missing,
+        &missing,
+        |_| panic!("watchdog started"),
+        seat_ok,
+    );
 
     assert!(matches!(result, Err(Error::Env(_))), "{result:?}");
 }

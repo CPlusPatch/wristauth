@@ -28,3 +28,23 @@ Each of these needs a test where one is possible.
 10. Tokens are never logged and never stored in the Nix store.
 
 The wire format these depend on is in [protocol.md](protocol.md).
+
+## Seat check
+
+When `require_local_seat` is on, `wristauth-pam` asks logind (over the system bus) about the session of its parent process, which is `sudo` or `polkit-agent-helper-1`. The session must have `Remote=false` and a seat. A remote or seatless session is refused with no fallback.
+
+polkit 127+ can run `polkit-agent-helper-1` as a socket-activated `polkit-agent-helper@.service`, outside the user's session. When logind has no session for the parent and `PAM_SERVICE` is `polkit-1`, the request is accepted only if `PAM_USER` has a session that is active, local and seated. Other services get no fallback. This can't tell which session started the request, so a polkit request from the same user's SSH session passes the seat check while they're also logged in locally. The watch approval is still required.
+
+If logind can't be reached or answers anything else, the request is refused and PAM falls back to the password.
+
+## polkit sandbox
+
+On systems that socket-activate `polkit-agent-helper@.service`, the unit sets `PrivateNetwork=yes` and `RestrictAddressFamilies=AF_UNIX`. `wristauth-pam` then can't reach ntfy, and polkit falls back to the password. To allow the network, add a drop-in at `/etc/systemd/system/polkit-agent-helper@.service.d/wristauth.conf`:
+
+```ini
+[Service]
+PrivateNetwork=no
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+```
+
+Then run `systemctl daemon-reload`. The rest of the sandbox stays in place.
