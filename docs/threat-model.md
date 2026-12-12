@@ -47,7 +47,7 @@ PrivateNetwork=no
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 ```
 
-Then run `systemctl daemon-reload`. The rest of the sandbox stays in place.
+Then run `systemctl daemon-reload`. The rest of the sandbox stays in place. On Arch, `install-host-arch --apply-pam` adds it ([install-arch.md](install-arch.md)).
 
 ## Logs
 

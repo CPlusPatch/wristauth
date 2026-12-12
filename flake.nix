@@ -47,11 +47,26 @@
         }
       );
 
-      # Run from the repo root: the script writes nix/gradle-deps.json relative to the working directory.
-      apps.x86_64-linux.update-gradle-deps = {
-        type = "app";
-        program = "${self.checks.x86_64-linux.proto-kotlin.mitmCache.updateScript}";
-      };
+      apps = forAllSystems (
+        system:
+        {
+          install-host-arch = {
+            type = "app";
+            program = nixpkgs.lib.getExe (
+              (pkgsFor system).callPackage ./nix/install-host-arch.nix {
+                inherit (self.packages.${system}) wristauth-static;
+              }
+            );
+          };
+        }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          # Run from the repo root: the script writes nix/gradle-deps.json relative to the working directory.
+          update-gradle-deps = {
+            type = "app";
+            program = "${self.checks.x86_64-linux.proto-kotlin.mitmCache.updateScript}";
+          };
+        }
+      );
 
       devShells = forAllSystems (
         system:
