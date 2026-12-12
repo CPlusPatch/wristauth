@@ -9,6 +9,7 @@ import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
 class Pairing(
@@ -31,12 +32,32 @@ class Pairings(context: Context) {
         prefs.edit { putString(Keys.alias(pairing.hostId, pairing.user), json.toString()) }
     }
 
+    /** The pairing under [alias], or null if there is none. Crypto errors are thrown as GeneralSecurityException. */
+    fun get(alias: String): Pairing? {
+        val json = JSONObject(prefs.getString(alias, null) ?: return null)
+
+        return Pairing(
+            json.getString("host_id"),
+            json.getString("user"),
+            json.getString("resp_url"),
+            decrypt(json.getString("resp_token")),
+        )
+    }
+
     private fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val sealed = cipher.iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
 
         return Base64.encodeToString(sealed, Base64.NO_WRAP)
+    }
+
+    private fun decrypt(encoded: String): String {
+        val sealed = Base64.decode(encoded, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
+
+        return String(cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES), Charsets.UTF_8)
     }
 
     private fun secretKey(): SecretKey {
@@ -63,5 +84,7 @@ class Pairings(context: Context) {
         // Differs from the "wristauth:<host_id>:<user>" signing key aliases.
         const val KEY_ALIAS = "wristauth-pairings-key"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val IV_BYTES = 12
+        const val TAG_BITS = 128
     }
 }

@@ -7,10 +7,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.cpluspatch.wristauth.proto.Auth
 import com.cpluspatch.wristauth.proto.Enroll
 
 object Notifications {
     private const val ENROLL_CHANNEL = "enroll"
+    private const val AUTH_CHANNEL = "auth"
 
     /** Posts the pairing prompt for [enroll]. [raw] is its wire bytes, which the activity parses again. */
     fun notifyEnroll(context: Context, enroll: Enroll, raw: ByteArray) {
@@ -48,7 +50,48 @@ object Notifications {
         manager.notify(id, notification)
     }
 
-    fun cancelEnroll(context: Context, nonce: ByteArray) {
+    /** Posts the approval prompt for [auth]. [raw] is its wire bytes, which the activity parses again and signs. */
+    fun notifyAuth(context: Context, auth: Auth, raw: ByteArray) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) {
+            Log.w(TAG, "notifications not permitted, dropping auth")
+            return
+        }
+
+        manager.createNotificationChannel(
+            NotificationChannel(
+                AUTH_CHANNEL,
+                context.getString(R.string.notif_channel_auth),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { enableVibration(true) },
+        )
+
+        val id = notificationId(auth.nonce)
+        val open = Intent(context, ApprovalActivity::class.java)
+            .putExtra(ApprovalActivity.EXTRA_AUTH, raw)
+        val tap = PendingIntent.getActivity(
+            context,
+            id,
+            open,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = auth.cmd?.let { context.getString(R.string.notif_auth_text_cmd, auth.user, it) } ?: auth.user
+        val builder = Notification.Builder(context, AUTH_CHANNEL)
+            .setSmallIcon(android.R.drawable.sym_def_app_icon)
+            .setContentTitle(context.getString(R.string.notif_auth_title, auth.service, auth.hostId))
+            .setContentText(text)
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            // A timeout of 0 means none, so an already past exp still gets a short one.
+            .setTimeoutAfter(millisUntil(auth.exp).coerceAtLeast(1))
+
+        // Android 14+ grants full-screen intents to non-call apps only if the user allows it.
+        if (manager.canUseFullScreenIntent()) builder.setFullScreenIntent(tap, true)
+
+        manager.notify(id, builder.build())
+    }
+
+    fun cancel(context: Context, nonce: ByteArray) {
         context.getSystemService(NotificationManager::class.java).cancel(notificationId(nonce))
     }
 

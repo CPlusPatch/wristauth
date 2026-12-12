@@ -3,8 +3,12 @@ package com.cpluspatch.wristauth
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
+import com.cpluspatch.wristauth.proto.DOMAIN
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.KeyStoreException
+import java.security.PrivateKey
+import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 
 /** Signing keys in the Android Keystore, one per host and user. */
@@ -22,6 +26,17 @@ object Keys {
         }
 
     fun exists(alias: String): Boolean = keyStore().containsAlias(alias)
+
+    /** Signs `DOMAIN || raw` and returns a DER signature. Throws GeneralSecurityException, for example while the watch is locked. */
+    fun sign(alias: String, raw: ByteArray): ByteArray {
+        val key = keyStore().getKey(alias, null) as? PrivateKey ?: throw KeyStoreException("no signing key")
+        val signature = Signature.getInstance("SHA256withECDSA")
+        signature.initSign(key)
+        signature.update(DOMAIN)
+        signature.update(raw)
+
+        return signature.sign()
+    }
 
     private fun generate(alias: String, nonce: ByteArray, strongBox: Boolean): ByteArray {
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)

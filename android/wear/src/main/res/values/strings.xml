@@ -4,8 +4,14 @@
     <string name="notif_enroll_title">Pair with %1$s?</string>
     <string name="notif_enroll_text">for user %1$s</string>
 
-    <string name="main_notifications_on">Pairing requests are on.</string>
-    <string name="main_notifications_off">Allow notifications to receive pairing requests.</string>
+    <string name="notif_channel_auth">Approval requests</string>
+    <string name="notif_auth_title">%1$s on %2$s</string>
+    <string name="notif_auth_text_cmd">%1$s: %2$s</string>
+
+    <string name="main_notifications_on">Requests from paired hosts arrive as notifications.</string>
+    <string name="main_notifications_off">Notifications are off, so requests from hosts can\'t reach you.</string>
+    <string name="main_allow_notifications">Allow notifications</string>
+    <string name="main_fullscreen_show">Show requests full screen</string>
 
     <string name="enroll_prompt">Pair with %1$s for user %2$s?</string>
     <string name="enroll_pair">Pair</string>
@@ -24,4 +30,23 @@
     <string name="enroll_error_rejected">The host rejected the pairing. Start pairing again on the host.</string>
     <string name="enroll_error_unreachable">Can\'t reach the host. Check the connection and retry.</string>
     <string name="enroll_retry">Retry</string>
+
+    <string name="approval_seconds_left">%1$d s</string>
+    <string name="approval_title">%1$s on %2$s</string>
+    <string name="approval_user">User %1$s</string>
+    <string name="approval_approve">Approve</string>
+    <string name="approval_deny">Deny</string>
+    <string name="approval_password">Use password</string>
+    <string name="approval_working">Sending</string>
+    <string name="approval_sent_approve">Approved</string>
+    <string name="approval_sent_deny">Denied</string>
+    <string name="approval_sent_password">Enter your password on the host</string>
+    <string name="approval_invalid">This request is invalid, has expired or isn\'t from a paired host.</string>
+    <string name="approval_expired">This request has expired. Start it again on the host.</string>
+    <string name="approval_close">Close</string>
+    <string name="approval_retry">Retry</string>
+    <string name="approval_error_locked">Unlock your watch, then retry.</string>
+    <string name="approval_error_key">This watch\'s key for this host no longer works. Pair again.</string>
+    <string name="approval_error_rejected">The host rejected the response. Start the request again on the host.</string>
+    <string name="approval_error_unreachable">Can\'t reach the host. Check the connection and retry.</string>
 </resources>

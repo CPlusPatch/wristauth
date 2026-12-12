@@ -21,7 +21,7 @@ class EnrollActivity : ComponentActivity() {
             // The extra is untrusted input, so it goes through parse like a message from the phone.
             val enroll = parseEnroll(intent.getByteArrayExtra(EXTRA_ENROLL))
                 ?.takeUnless { it.isExpired() || !it.isUsable() }
-            enroll?.let { Notifications.cancelEnroll(this, it.nonce) }
+            enroll?.let { Notifications.cancel(this, it.nonce) }
             viewModel.load(enroll)
         }
 
