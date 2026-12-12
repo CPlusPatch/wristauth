@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.wear.compose.material3.MaterialTheme
 import com.cpluspatch.wristauth.proto.Auth
 import com.cpluspatch.wristauth.proto.ProtocolException
 import com.cpluspatch.wristauth.proto.parse
@@ -37,7 +36,7 @@ class ApprovalActivity : ComponentActivity() {
         setContent {
             BackHandler(enabled = viewModel.state is ApprovalState.Working) {}
 
-            MaterialTheme {
+            WristauthTheme {
                 ApprovalScreen(
                     state = viewModel.state,
                     onApprove = viewModel::approve,

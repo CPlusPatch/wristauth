@@ -6,7 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.wear.compose.material3.MaterialTheme
 import com.cpluspatch.wristauth.proto.Enroll
 import com.cpluspatch.wristauth.proto.ProtocolException
 import com.cpluspatch.wristauth.proto.parse
@@ -28,7 +27,7 @@ class EnrollActivity : ComponentActivity() {
         setContent {
             BackHandler(enabled = viewModel.state is EnrollState.Working) {}
 
-            MaterialTheme {
+            WristauthTheme {
                 EnrollScreen(
                     state = viewModel.state,
                     onAccept = viewModel::accept,

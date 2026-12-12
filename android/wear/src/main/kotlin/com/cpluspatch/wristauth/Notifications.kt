@@ -40,7 +40,7 @@ object Notifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, ENROLL_CHANNEL)
-            .setSmallIcon(android.R.drawable.sym_def_app_icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.notif_enroll_title, enroll.hostId))
             .setContentText(context.getString(R.string.notif_enroll_text, enroll.user))
             .setContentIntent(tap)
@@ -77,7 +77,7 @@ object Notifications {
         )
         val text = auth.cmd?.let { context.getString(R.string.notif_auth_text_cmd, auth.user, it) } ?: auth.user
         val builder = Notification.Builder(context, AUTH_CHANNEL)
-            .setSmallIcon(android.R.drawable.sym_def_app_icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.notif_auth_title, auth.service, auth.hostId))
             .setContentText(text)
             .setContentIntent(tap)
