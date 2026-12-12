@@ -36,7 +36,8 @@ impl std::error::Error for EnvError {}
 
 const MAX_USER_BYTES: usize = 32;
 
-fn safe_user(user: &str) -> bool {
+/// Whether `user` is usable as a key file name.
+pub fn safe_user(user: &str) -> bool {
     !user.is_empty()
         && user.len() <= MAX_USER_BYTES
         && !user.starts_with(['-', '.'])

@@ -72,13 +72,20 @@ impl Config {
             ("push.endpoint", &cfg.push.endpoint),
             ("response.url", &cfg.response.url),
         ] {
-            if !url.starts_with("https://") {
-                return Err(Error::Config(format!("{name} must start with https://")));
-            }
+            check_url(name, url)?;
         }
 
         Ok(cfg)
     }
+}
+
+/// Fails unless `url` starts with `https://`. `name` is the setting's name in messages.
+pub fn check_url(name: &str, url: &str) -> Result<(), Error> {
+    if !url.starts_with("https://") {
+        return Err(Error::Config(format!("{name} must start with https://")));
+    }
+
+    Ok(())
 }
 
 /// toml's messages can echo the offending value, and values here include tokens.

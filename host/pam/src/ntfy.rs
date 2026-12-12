@@ -2,19 +2,24 @@
 
 use std::io::{BufRead, BufReader};
 use std::sync::Arc;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use ureq::config::Config;
 use ureq::tls::TlsConfig;
 use ureq::typestate::WithBody;
-use ureq::{Agent, BodyReader, RequestBuilder};
+use ureq::{BodyReader, RequestBuilder};
+
+pub use ureq::Agent;
 
 use crate::Error;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Caps what an untrusted ntfy server can make us buffer during one wait.
 const STREAM_LIMIT: u64 = 1 << 20;
+/// Minimum time between stream connections made by `watch`.
+const RECONNECT_DELAY: Duration = Duration::from_secs(1);
 
 /// An agent with the ring crypto provider passed explicitly, no redirects and a connect timeout.
 pub fn agent() -> Agent {
@@ -124,6 +129,35 @@ impl Iterator for Subscription {
         }
 
         None
+    }
+}
+
+/// Feeds each message of the topic `url` to `on_message` until it returns `Some`, reconnecting
+/// when the server closes the stream early. `None` means the deadline passed first.
+pub fn watch<T>(
+    agent: &Agent,
+    url: &str,
+    token: Option<&str>,
+    since: u64,
+    deadline: Instant,
+    mut on_message: impl FnMut(&str) -> Result<Option<T>, Error>,
+) -> Result<Option<T>, Error> {
+    loop {
+        let started = Instant::now();
+
+        for body in subscribe(agent, url, token, since, deadline)? {
+            if let Some(found) = on_message(&body?)? {
+                return Ok(Some(found));
+            }
+        }
+
+        let next = (started + RECONNECT_DELAY).min(deadline);
+
+        thread::sleep(next.saturating_duration_since(Instant::now()));
+
+        if Instant::now() >= deadline {
+            return Ok(None);
+        }
     }
 }
 

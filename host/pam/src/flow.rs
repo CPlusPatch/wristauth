@@ -1,6 +1,5 @@
 //! One approval attempt: push an `auth`, wait for a verified `auth_resp`, then cancel.
 
-use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
@@ -13,8 +12,6 @@ use crate::{Config, Error, PamEnv, log, ntfy};
 
 const PUBLISH_TIMEOUT: Duration = Duration::from_secs(5);
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(3);
-/// Minimum time between response stream connections.
-const RECONNECT_DELAY: Duration = Duration::from_secs(1);
 /// How far before `iat` to stream, to tolerate clock skew with the ntfy server.
 const SINCE_SLACK_SECS: u64 = 60;
 
@@ -108,59 +105,38 @@ impl Request<'_> {
         Ok(outcome)
     }
 
-    /// Streams the response topic until a verdict or the deadline, reconnecting when the
-    /// server closes the stream early.
+    /// Streams the response topic until a verdict or the deadline.
     fn wait(&self) -> Result<Outcome, Error> {
-        loop {
-            let started = Instant::now();
-
-            if let Some(outcome) = self.read_stream()? {
-                return Ok(outcome);
-            }
-
-            let next = (started + RECONNECT_DELAY).min(self.deadline);
-
-            thread::sleep(next.saturating_duration_since(Instant::now()));
-
-            if Instant::now() >= self.deadline {
-                return Ok(Outcome::Timeout);
-            }
-        }
-    }
-
-    /// Reads one connection to the end. `None` means the stream ended without a verdict.
-    fn read_stream(&self) -> Result<Option<Outcome>, Error> {
         let response = &self.cfg.response;
         let since = self.iat.saturating_sub(SINCE_SLACK_SECS);
-        let stream = ntfy::subscribe(
+        let outcome = ntfy::watch(
             self.agent,
             &response.url,
             Some(&response.read_token),
             since,
             self.deadline,
+            |body| self.verdict(body),
         )?;
 
-        for body in stream {
-            let Ok(Message::AuthResp(resp)) = parse(body?.as_bytes()) else {
-                continue;
-            };
+        Ok(outcome.unwrap_or(Outcome::Timeout))
+    }
 
-            if resp.host_id != self.cfg.host_id || resp.nonce != self.nonce {
-                continue;
-            }
+    /// The outcome a message decides, if it is a response to this request.
+    fn verdict(&self, body: &str) -> Result<Option<Outcome>, Error> {
+        let Ok(Message::AuthResp(resp)) = parse(body.as_bytes()) else {
+            return Ok(None);
+        };
 
-            match resp.verdict {
-                Verdict::Deny => return Ok(Some(Outcome::Denied)),
-                Verdict::Password => return Ok(Some(Outcome::UsePassword)),
-                Verdict::Approve => {
-                    if self.approved(&resp)? {
-                        return Ok(Some(Outcome::Approved));
-                    }
-                }
-            }
+        if resp.host_id != self.cfg.host_id || resp.nonce != self.nonce {
+            return Ok(None);
         }
 
-        Ok(None)
+        match resp.verdict {
+            Verdict::Deny => Ok(Some(Outcome::Denied)),
+            Verdict::Password => Ok(Some(Outcome::UsePassword)),
+            Verdict::Approve if self.approved(&resp)? => Ok(Some(Outcome::Approved)),
+            Verdict::Approve => Ok(None),
+        }
     }
 
     /// Whether the approval's signature verifies. A forged one is logged and ignored.

@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 pub use config::{CONFIG_PATH, Config, KEYS_DIR};
-pub use env::PamEnv;
+pub use env::{PamEnv, safe_user};
 pub use error::Error;
 pub use flow::{Outcome, authenticate};
 pub use key::load_key;
