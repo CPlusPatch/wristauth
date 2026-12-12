@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">wristauth</string>
+    <string name="screen_title">wristauth relay</string>
+
+    <string name="endpoint_title">Push endpoint</string>
+    <string name="endpoint_supporting">Pass this address to wristauth enroll on each computer you pair.</string>
+    <string name="endpoint_empty">No endpoint yet. Choose a distributor to create one.</string>
+    <string name="endpoint_temporary">Temporary</string>
+    <string name="endpoint_copy">Copy</string>
+    <string name="endpoint_share">Share</string>
+
+    <string name="distributor_title">Distributor</string>
+    <string name="distributor_supporting">The UnifiedPush app that delivers requests to this phone.</string>
+    <string name="distributor_none">None chosen</string>
+    <string name="distributor_failure">Last failure: %1$s</string>
+    <string name="distributor_choose">Choose distributor</string>
+
+    <string name="watches_title">Watches</string>
+    <string name="watches_supporting">Watches that can sign requests right now.</string>
+    <string name="watches_loading">Looking for watches</string>
+    <string name="watches_empty">No watch with wristauth is reachable</string>
+    <string name="watches_empty_hint">Install the watch app and keep Bluetooth on.</string>
+    <string name="watches_refresh">Refresh watches</string>
+</resources>
