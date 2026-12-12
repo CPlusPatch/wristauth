@@ -1,0 +1,12 @@
+[package]
+name = "wristauth-pam"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "wristauth-pam"
+path = "src/main.rs"
