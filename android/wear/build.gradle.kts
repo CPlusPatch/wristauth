@@ -21,6 +21,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        // play-services-basement pulls in fragment 1.1.0, but no Fragment class is used.
+        disable += "InvalidFragmentVersionForActivityResult"
+    }
+
     buildFeatures {
         compose = true
     }

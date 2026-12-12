@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_enroll">Pairing requests</string>
+    <string name="notif_enroll_title">Pair with %1$s?</string>
+    <string name="notif_enroll_text">for user %1$s</string>
+
+    <string name="main_notifications_on">Pairing requests are on.</string>
+    <string name="main_notifications_off">Allow notifications to receive pairing requests.</string>
+
+    <string name="enroll_prompt">Pair with %1$s for user %2$s?</string>
+    <string name="enroll_pair">Pair</string>
+    <string name="enroll_decline">Decline</string>
+    <string name="enroll_replace_title">Replace the existing key for user %2$s on %1$s?</string>
+    <string name="enroll_replace_body">The old key is deleted and can\'t be restored.</string>
+    <string name="enroll_replace">Replace key</string>
+    <string name="enroll_cancel">Cancel</string>
+    <string name="enroll_working">Pairing</string>
+    <string name="enroll_done_title">Key sent</string>
+    <string name="enroll_done_body">Check that the terminal shows the same code.</string>
+    <string name="enroll_done">Done</string>
+    <string name="enroll_invalid">This pairing request is invalid or has expired. Start pairing again on the host.</string>
+    <string name="enroll_close">Close</string>
+    <string name="enroll_error_key">Can\'t create a key on this watch.</string>
+    <string name="enroll_error_rejected">The host rejected the pairing. Start pairing again on the host.</string>
+    <string name="enroll_error_unreachable">Can\'t reach the host. Check the connection and retry.</string>
+    <string name="enroll_retry">Retry</string>
+</resources>

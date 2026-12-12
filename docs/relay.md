@@ -19,7 +19,7 @@ Post a message to the endpoint:
 curl -d '{"v":1,...}' https://ntfy.example/upXXXX
 ```
 
-The watch logs the size of what it received:
+The watch logs why it drops a message, like `dropped invalid message: MALFORMED` for the body above:
 
 ```sh
 adb -s <watch> logcat -s wristauth
