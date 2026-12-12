@@ -98,3 +98,25 @@ Given a valid signature `(r, s)`, anyone can compute a second valid one, `(r, n 
 UnifiedPush and ntfy limit push payloads to about 4 KiB. An `auth` message with a 512-byte `cmd` stays under 3500 bytes, and the test vectors check this.
 
 An `enroll_resp` with a full attestation chain is larger than 4 KiB. How it gets delivered is still open, so `attestation` is empty for now.
+
+## Test vectors
+
+`testvectors/v1.json` holds messages, signatures and size checks that the Rust and Kotlin tests both run. Regenerate it with:
+
+```sh
+WRISTAUTH_WRITE_VECTORS=1 cargo test -p wristauth-proto --test gen_vectors
+```
+
+Signing is deterministic, so regenerating gives the same bytes.
+
+| Key | Content |
+| --- | --- |
+| `version` | Protocol version, `1`. |
+| `domain` | `DOMAIN`, b64u. |
+| `private_key_pkcs8` | The test signing key, b64u. For tests only. |
+| `spki` | The matching public key, b64u. |
+| `fingerprint` | Fingerprint of `spki`. |
+| `messages` | Each entry has the exact `raw` bytes, the `type`, the expected `fields` and `roundtrip`. When `roundtrip` is true, serializing the parsed message must give `raw` again. |
+| `invalid_messages` | Raw messages that must fail to parse. Each has a `reason` and the expected `error`: `malformed`, `unsupported_version`, `unknown_type` or `sig_mismatch`. |
+| `signatures` | Cases for `message` (b64u, without `DOMAIN`) and `sig_der`. `valid` says whether it must verify. `error` is `null` when valid, else `invalid_signature` (bad DER) or `verify_failed`. |
+| `sizes` | The index of the largest `auth` message in `messages`, `max_cmd_bytes` and the size `limit`. |
