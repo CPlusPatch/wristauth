@@ -79,7 +79,7 @@ The first 6 bytes of `SHA-256(spki_der)`, as lowercase hex grouped `xxxx-xxxx-xx
 
 ## Host verification of `auth`
 
-1. Stream the response topic from `iat` (ntfy `since=<iat>`).
+1. Stream the response topic from 60 s before `iat` (ntfy `since=<iat - 60>`) to tolerate clock skew with the ntfy server.
 2. Parse each message. Ignore it if `type` isn't `auth_resp`, or if `host_id` or `nonce` doesn't match.
 3. On `deny` or `password`, send `cancel` and exit non-zero.
 4. On `approve`, verify `sig` over `DOMAIN || challenge_bytes` with the stored key for `PAM_USER`.
