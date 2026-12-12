@@ -1,7 +1,6 @@
 { pkgs, buildToolsVersion }:
-{
-  proto-rust = (pkgs.callPackage ./host.nix { }).proto-test;
-}
+# callPackage adds override functions, which flake checks reject.
+pkgs.lib.filterAttrs (_: pkgs.lib.isDerivation) (pkgs.callPackage ./host-checks.nix { })
 //
   # The Android SDK's build-tools only run on x86_64 Linux.
   pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {

@@ -26,15 +26,26 @@
     {
       checks = forAllSystems (
         system:
-        import ./nix/proto-tests.nix {
+        import ./nix/checks.nix {
           pkgs = pkgsFor system;
           inherit buildToolsVersion;
         }
       );
 
-      packages = forAllSystems (system: {
-        testvectors-check = (pkgsFor system).linkFarm "wristauth-testvectors-check" self.checks.${system};
-      });
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+          host = pkgs.callPackage ./nix/host.nix { };
+        in
+        {
+          inherit (host) wristauth wristauth-static wristauth-sim;
+          testvectors-check = pkgs.linkFarm "wristauth-testvectors-check" (
+            # cargo-test runs the Rust vector tests along with the rest of the workspace.
+            pkgs.lib.filterAttrs (name: _: name == "cargo-test" || name == "proto-kotlin") self.checks.${system}
+          );
+        }
+      );
 
       # Run from the repo root: the script writes nix/gradle-deps.json relative to the working directory.
       apps.x86_64-linux.update-gradle-deps = {
