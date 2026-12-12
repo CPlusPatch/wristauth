@@ -26,8 +26,9 @@ android {
 }
 
 dependencies {
-    implementation(project(":proto"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.play.services.wearable)
+    implementation(libs.unifiedpush.connector)
 }

@@ -6,6 +6,8 @@ junit = "4.13.2"
 compose-bom = "2026.12.00"
 activity-compose = "1.13.0"
 wear-compose = "1.7.2"
+play-services-wearable = "20.0.1"
+unifiedpush-connector = "3.3.6"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
@@ -14,6 +16,8 @@ compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-
 compose-material3 = { module = "androidx.compose.material3:material3" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wear-compose" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "play-services-wearable" }
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpush-connector" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
