@@ -1240,6 +1240,7 @@ dependencies = [
  "base64",
  "clap",
  "getrandom 0.4.4",
+ "p256",
  "toml_edit",
  "wristauth-pam",
  "wristauth-proto",

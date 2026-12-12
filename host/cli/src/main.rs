@@ -1,5 +1,7 @@
 use std::io;
 use std::path::Path;
+#[cfg(feature = "sim")]
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -40,6 +42,29 @@ enum Command {
         #[arg(long)]
         user: Option<String>,
     },
+    /// Act as a watch, for development.
+    #[cfg(feature = "sim")]
+    SimWatch(SimWatch),
+}
+
+#[cfg(feature = "sim")]
+#[derive(clap::Args)]
+struct SimWatch {
+    /// PKCS#8 DER P-256 private key.
+    #[arg(long)]
+    key: PathBuf,
+    /// Topic standing in for the phone's endpoint.
+    #[arg(long)]
+    push_url: String,
+    #[arg(long)]
+    push_token_file: Option<PathBuf>,
+    /// Where to answer, until an enroll request names another.
+    #[arg(long)]
+    resp_url: String,
+    #[arg(long)]
+    resp_token_file: PathBuf,
+    #[arg(long, value_enum, default_value = "approve")]
+    verdict: wristauth_cli::sim::Behavior,
 }
 
 #[derive(Subcommand)]
@@ -136,7 +161,34 @@ fn run(cli: Cli) -> Result<()> {
                 return Err("not approved".into());
             }
         }
+        #[cfg(feature = "sim")]
+        Command::SimWatch(args) => sim_watch(&args)?,
     }
 
     Ok(())
+}
+
+#[cfg(feature = "sim")]
+fn sim_watch(args: &SimWatch) -> Result<()> {
+    use std::sync::atomic::AtomicBool;
+    use wristauth_cli::sim::{Sim, Target, load_key, read_token, run};
+
+    let push_token = args
+        .push_token_file
+        .as_deref()
+        .map(read_token)
+        .transpose()?;
+    let target = Target {
+        url: args.resp_url.clone(),
+        token: Some(read_token(&args.resp_token_file)?),
+    };
+    let mut sim = Sim::new(load_key(&args.key)?, args.verdict, target);
+
+    run(
+        &ntfy::agent(),
+        &mut sim,
+        &args.push_url,
+        push_token.as_deref(),
+        &AtomicBool::new(false),
+    )
 }

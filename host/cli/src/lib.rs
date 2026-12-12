@@ -4,6 +4,8 @@ pub mod config_init;
 pub mod enroll;
 pub mod keys;
 pub mod selftest;
+#[cfg(feature = "sim")]
+pub mod sim;
 pub mod util;
 
 /// Errors are shown to the user as `wristauth: <error>`.

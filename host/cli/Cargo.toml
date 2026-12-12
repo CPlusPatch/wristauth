@@ -15,9 +15,18 @@ path = "src/main.rs"
 [lib]
 path = "src/lib.rs"
 
+[features]
+# Development only: a fake watch for testing without a phone.
+sim = ["dep:p256"]
+
+[[test]]
+name = "sim"
+required-features = ["sim"]
+
 [dependencies]
 clap = { version = "4.6", features = ["derive"] }
 getrandom = "0.4"
+p256 = { version = "0.14", optional = true, features = ["ecdsa", "pkcs8"] }
 toml_edit = "0.25"
 wristauth-pam = { path = "../pam" }
 wristauth-proto = { path = "../proto" }
