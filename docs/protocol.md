@@ -1,0 +1,100 @@
+# Wire protocol v1
+
+This page is normative. The Rust (`host/proto`) and Kotlin (`android/proto`) implementations must both match it, and `testvectors/v1.json` checks that they do.
+
+## Encoding
+
+- Every message is a UTF-8 JSON object.
+- Binary fields are base64url without padding (`b64u` below).
+- Times are Unix seconds.
+- Signatures cover the exact bytes received. Receivers keep the raw bytes and never verify against a re-serialization.
+- The domain separator is `DOMAIN = b"wristauth-v1\0"`: 13 bytes, including the trailing NUL.
+- Signatures are ECDSA P-256 with SHA-256, DER-encoded. Both low-S and high-S signatures are valid (see [Signature malleability](#signature-malleability)).
+- Receivers ignore unknown fields, and drop messages with an unknown `type` or with `v` other than `1`.
+
+## Host to watch
+
+The host POSTs these to the phone's UnifiedPush endpoint. The phone forwards the raw bytes to the watch on Data Layer path `/wristauth/msg`.
+
+### `auth`
+
+An approval request.
+
+```json
+{"v":1,"type":"auth","host_id":"desktop","nonce":"<32 bytes b64u>",
+ "user":"jesse","service":"sudo","tty":"/dev/pts/3",
+ "cmd":"sudo pacman -Syu","iat":1765558800,"exp":1765558830}
+```
+
+- `cmd` can be `null`, for example for polkit. The host truncates it to 512 bytes before serializing.
+- `exp - iat` is `timeout_secs` from the host config, 30 by default.
+
+### `cancel`
+
+The host stopped waiting: it timed out, got an answer, or was interrupted. The watch dismisses its UI for that nonce.
+
+```json
+{"v":1,"type":"cancel","host_id":"desktop","nonce":"<b64u>"}
+```
+
+### `enroll`
+
+A pairing request.
+
+```json
+{"v":1,"type":"enroll","host_id":"desktop","user":"jesse","nonce":"<32 bytes b64u>",
+ "resp_url":"https://ntfy.example/wristauth-desktop-resp","resp_token":"tk_...",
+ "exp":1765559100}
+```
+
+`exp` is 300 seconds after the request by default.
+
+## Watch to host
+
+The watch POSTs these to `resp_url` with `Authorization: Bearer <resp_token>`.
+
+### `auth_resp`
+
+```json
+{"v":1,"type":"auth_resp","host_id":"desktop","nonce":"<b64u>",
+ "verdict":"approve","sig":"<DER b64u>"}
+```
+
+- `verdict` is one of `approve`, `deny` or `password`.
+- `sig` is present only when `verdict` is `approve`. It signs `DOMAIN || auth_message_bytes`, where `auth_message_bytes` are the raw bytes of the `auth` message.
+- `deny` and `password` are unsigned. Anyone on the transport can already block a request, so forging them gains nothing.
+
+### `enroll_resp`
+
+```json
+{"v":1,"type":"enroll_resp","host_id":"desktop","nonce":"<b64u>",
+ "spki":"<SubjectPublicKeyInfo DER b64u>","attestation":["<cert DER b64u>", "..."]}
+```
+
+`attestation` is the Keystore certificate chain for the key. Until attestation verification is implemented, the watch sends `[]`.
+
+## Fingerprint
+
+The first 6 bytes of `SHA-256(spki_der)`, as lowercase hex grouped `xxxx-xxxx-xxxx`. The terminal and the watch both show it during enrollment.
+
+## Host verification of `auth`
+
+1. Stream the response topic from `iat` (ntfy `since=<iat>`).
+2. Parse each message. Ignore it if `type` isn't `auth_resp`, or if `host_id` or `nonce` doesn't match.
+3. On `deny` or `password`, send `cancel` and exit non-zero.
+4. On `approve`, verify `sig` over `DOMAIN || challenge_bytes` with the stored key for `PAM_USER`.
+   - If it's valid, send `cancel` so other UIs dismiss, and exit 0.
+   - If it's invalid, log it and keep waiting. A forged message must not end the wait early.
+5. At `exp`, send `cancel` and exit non-zero.
+
+Each invocation uses a fresh nonce and the host keeps no state between invocations, so an old response can't be replayed.
+
+## Signature malleability
+
+Given a valid signature `(r, s)`, anyone can compute a second valid one, `(r, n - s)`. Both verify. This doesn't matter here: a signature only approves the one nonce it was made for, and the host accepts the first valid one. Android Keystore doesn't promise low-S output, so rejecting high-S would reject some genuine approvals.
+
+## Message size
+
+UnifiedPush and ntfy limit push payloads to about 4 KiB. An `auth` message with a 512-byte `cmd` stays under 3500 bytes, and the test vectors check this.
+
+An `enroll_resp` with a full attestation chain is larger than 4 KiB. How it gets delivered is still open, so `attestation` is empty for now.

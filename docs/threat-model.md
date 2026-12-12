@@ -1,0 +1,30 @@
+# Threat model
+
+An approval is an ECDSA signature from a non-exportable Android Keystore key on the watch. The phone, ntfy and the network only carry bytes, so they can delay or drop a request but can't approve one.
+
+## Trust model
+
+| Compromised component | Worst case |
+| --- | --- |
+| ntfy server, VPS or network | Blocks requests (forces the password fallback) and reads request metadata. Can't forge an approval. |
+| Phone | Same as ntfy. |
+| Watch, worn and unlocked | Can approve. This is the intended authority. |
+| Watch, off-wrist or locked | Nothing. The key is created with `setUnlockedDeviceRequired(true)`. |
+| Malware running as the desktop user | Can trigger prompts. The watch shows the real command so you can spot one you didn't start. |
+
+## Security invariants
+
+Each of these needs a test where one is possible.
+
+1. Approval requires a valid signature over `DOMAIN || exact challenge bytes` by the key stored for `PAM_USER`.
+2. Each invocation uses a fresh 32-byte random nonce from `getrandom`. Responses for other nonces are ignored.
+3. The host enforces `exp` with its own clock.
+4. An invalid signature never causes success and never ends the wait early.
+5. Any error, timeout, missing key, missing config, D-Bus failure or network failure exits non-zero, which falls back to the password. The PAM line is always `sufficient`, never `required` or `requisite`.
+6. Remote sessions are refused: `PAM_RHOST` set, logind `Remote=true`, or no seat.
+7. `wristauth-pam` reads config only from the compiled-in path and ignores every environment variable except `PAM_*`.
+8. The watch key is non-exportable, hardware-backed and requires an unlocked device.
+9. The phone app never parses, stores or shows message contents.
+10. Tokens are never logged and never stored in the Nix store.
+
+The wire format these depend on is in [protocol.md](protocol.md).
