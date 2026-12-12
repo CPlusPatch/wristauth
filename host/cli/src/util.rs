@@ -1,9 +1,12 @@
 //! Helpers shared by the subcommands.
 
 use std::fs::{self, File, OpenOptions, Permissions};
-use std::io::{ErrorKind, Write};
+use std::io::{BufRead, ErrorKind, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use wristauth_pam::safe_user;
 
 use crate::Result;
 
@@ -28,6 +31,45 @@ fn effective_uid(status: &str) -> Option<u32> {
         .nth(1)?
         .parse()
         .ok()
+}
+
+/// The user an `enroll` or `test` is for: `--user`, else `SUDO_USER`, else `login`.
+/// An inferred "root" is refused, since it is almost never what was meant.
+pub fn resolve_user(
+    flag: Option<&str>,
+    sudo_user: Option<&str>,
+    login: Option<&str>,
+) -> Result<String> {
+    let user = match flag.or(sudo_user.or(login).filter(|user| *user != "root")) {
+        Some(user) => user,
+        None => return Err("cannot tell which user this is for, pass --user".into()),
+    };
+
+    if !safe_user(user) {
+        return Err(format!("{user:?} is not a valid user name").into());
+    }
+
+    Ok(user.into())
+}
+
+/// Asks a yes/no question. Only "y" or "yes" in any case is yes, and end of input is no.
+pub fn confirm(input: &mut impl BufRead, output: &mut impl Write, question: &str) -> Result<bool> {
+    write!(output, "{question} [y/N] ")?;
+    output.flush()?;
+
+    let mut answer = String::new();
+
+    input.read_line(&mut answer)?;
+
+    Ok(matches!(
+        answer.trim().to_ascii_lowercase().as_str(),
+        "y" | "yes"
+    ))
+}
+
+/// Seconds since the Unix epoch.
+pub fn unix_now() -> Result<u64> {
+    Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
 }
 
 /// Creates `dir` and any missing parents, and sets `dir` itself to exactly `mode`.
@@ -119,6 +161,47 @@ mod tests {
         assert_eq!(effective_uid("Uid:\t0\t1000\t0\t0\n"), Some(1000));
         assert_eq!(effective_uid("Name:\tcat\n"), None);
         assert_eq!(effective_uid("Uid:\t0\n"), None);
+    }
+
+    #[test]
+    fn resolves_the_user_in_order() {
+        let pick = |flag, sudo, login| resolve_user(flag, sudo, login).map_err(|e| e.to_string());
+
+        assert_eq!(pick(Some("amy"), Some("bob"), None), Ok("amy".into()));
+        assert_eq!(pick(None, Some("bob"), Some("cy")), Ok("bob".into()));
+        assert_eq!(pick(None, None, Some("cy")), Ok("cy".into()));
+        assert_eq!(pick(Some("root"), None, None), Ok("root".into()));
+    }
+
+    #[test]
+    fn refuses_an_unknown_inferred_root_or_unsafe_user() {
+        assert!(resolve_user(None, None, None).is_err());
+        assert!(resolve_user(None, Some("root"), None).is_err());
+        assert!(resolve_user(None, Some("root"), Some("root")).is_err());
+        assert!(resolve_user(Some("../x"), None, None).is_err());
+        assert!(resolve_user(None, Some("a b"), None).is_err());
+    }
+
+    #[test]
+    fn only_yes_answers_confirm() {
+        let ask = |input: &str| confirm(&mut input.as_bytes(), &mut Vec::new(), "Go?").unwrap();
+
+        assert!(ask("y\n"));
+        assert!(ask("YES\n"));
+        assert!(ask(" Yes \n"));
+        assert!(!ask("\n"));
+        assert!(!ask("n\n"));
+        assert!(!ask("yep\n"));
+        assert!(!ask(""));
+    }
+
+    #[test]
+    fn confirm_prints_the_question() {
+        let mut out = Vec::new();
+
+        confirm(&mut "".as_bytes(), &mut out, "Go?").unwrap();
+
+        assert_eq!(out, b"Go? [y/N] ");
     }
 
     #[test]

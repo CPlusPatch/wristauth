@@ -1,10 +1,11 @@
+use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use wristauth_cli::util::require_root;
-use wristauth_cli::{Result, config_init, keys};
-use wristauth_pam::{CONFIG_PATH, KEYS_DIR};
+use wristauth_cli::util::{require_root, resolve_user};
+use wristauth_cli::{Result, config_init, enroll, keys, selftest};
+use wristauth_pam::{CONFIG_PATH, Interrupt, KEYS_DIR, Outcome, ntfy, seat};
 
 #[derive(Parser)]
 #[command(version, about = "Approve sudo with a smartwatch")]
@@ -21,6 +22,24 @@ enum Command {
     /// Manage enrolled watch keys.
     #[command(subcommand)]
     Keys(KeysCommand),
+    /// Pair a user's watch with this host. Needs root.
+    Enroll {
+        /// The phone's UnifiedPush endpoint, an https URL.
+        #[arg(long)]
+        endpoint: String,
+        /// Defaults to the user who ran sudo.
+        #[arg(long)]
+        user: Option<String>,
+        /// Replaces the host id in the config.
+        #[arg(long)]
+        host_id: Option<String>,
+    },
+    /// Send a test request to the watch, the way sudo would.
+    Test {
+        /// Defaults to the user who ran sudo, else the current user.
+        #[arg(long)]
+        user: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -73,6 +92,49 @@ fn run(cli: Cli) -> Result<()> {
             require_root()?;
             let print = keys::remove(keys_dir, &user)?;
             println!("removed key for {user} ({print})");
+        }
+        Command::Enroll {
+            endpoint,
+            user,
+            host_id,
+        } => {
+            require_root()?;
+            let sudo_user = std::env::var("SUDO_USER").ok();
+            let user = resolve_user(user.as_deref(), sudo_user.as_deref(), None)?;
+            let args = enroll::Args {
+                user: &user,
+                endpoint: &endpoint,
+                host_id: host_id.as_deref(),
+            };
+
+            enroll::enroll(
+                &args,
+                enroll::load_config(config)?,
+                config,
+                keys_dir,
+                &ntfy::agent(),
+                &mut io::stdin().lock(),
+                &mut io::stdout(),
+            )?;
+        }
+        Command::Test { user } => {
+            let sudo_user = std::env::var("SUDO_USER").ok();
+            let login = std::env::var("USER").ok();
+            let user = resolve_user(user.as_deref(), sudo_user.as_deref(), login.as_deref())?;
+            let interrupt = Interrupt::install()?;
+            let outcome = selftest::run(
+                &selftest::load_config(config)?,
+                keys_dir,
+                &user,
+                &ntfy::agent(),
+                &interrupt,
+                seat::check,
+                &mut io::stdout(),
+            )?;
+
+            if outcome != Outcome::Approved {
+                return Err("not approved".into());
+            }
         }
     }
 
