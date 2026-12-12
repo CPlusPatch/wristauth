@@ -47,7 +47,7 @@ PrivateNetwork=no
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 ```
 
-Then run `systemctl daemon-reload`. The rest of the sandbox stays in place. On Arch, `install-host-arch --apply-pam` adds it ([install-arch.md](install-arch.md)).
+Then run `systemctl daemon-reload`. The rest of the sandbox stays in place. On Arch, `install-host-arch --apply-pam` adds it ([install-arch.md](install-arch.md)). The NixOS module adds it when `polkit-1` is in `security.wristauth.services` ([install-nixos.md](install-nixos.md)).
 
 ## Logs
 

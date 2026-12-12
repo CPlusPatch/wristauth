@@ -32,6 +32,8 @@
         }
       );
 
+      nixosModules.wristauth = import ./nix/module-nixos.nix;
+
       packages = forAllSystems (
         system:
         let
