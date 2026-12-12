@@ -33,7 +33,7 @@ The wire format these depend on is in [protocol.md](protocol.md).
 
 When `require_local_seat` is on, `wristauth-pam` asks logind (over the system bus) about the session of its parent process, which is `sudo` or `polkit-agent-helper-1`. The session must have `Remote=false` and a seat. A remote or seatless session is refused with no fallback.
 
-polkit 127+ can run `polkit-agent-helper-1` as a socket-activated `polkit-agent-helper@.service`, outside the user's session. When logind has no session for the parent and `PAM_SERVICE` is `polkit-1`, the request is accepted only if `PAM_USER` has a session that is active, local and seated. Other services get no fallback. This can't tell which session started the request, so a polkit request from the same user's SSH session passes the seat check while they're also logged in locally. The watch approval is still required.
+The parent often has no session at all. polkit 127+ can run `polkit-agent-helper-1` as a socket-activated `polkit-agent-helper@.service`, and desktops like KDE Plasma start terminals in systemd user scopes under `user@.service`. When logind has no session for the parent, the request is accepted only if `PAM_USER` has a session that is active, local and seated. This can't tell which session started the request. Code running as the user outside any session (a user service, or `systemd-run --user` from SSH) passes the seat check while the user is logged in locally. The watch still shows the command and requires approval.
 
 If logind can't be reached or answers anything else, the request is refused and PAM falls back to the password.
 

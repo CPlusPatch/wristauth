@@ -15,8 +15,6 @@ const SESSION: &str = "org.freedesktop.login1.Session";
 const NO_SESSION_FOR_PID: &str = "org.freedesktop.login1.NoSessionForPID";
 /// Fixed, so `DBUS_SYSTEM_BUS_ADDRESS` from the caller's environment can't point at a fake logind.
 const SYSTEM_BUS: &str = "unix:path=/run/dbus/system_bus_socket";
-/// The only service whose helper can run outside the user's session (polkit 127+).
-const POLKIT_SERVICE: &str = "polkit-1";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SeatError {
@@ -62,18 +60,17 @@ enum PidSession {
     NoSession,
 }
 
-/// Accepts a local seated session of the parent process. Without one, only polkit falls back
-/// to an active local seated session of `user`. `list` runs only for that fallback.
+/// Accepts a local seated session of the parent process. Without one, falls back to an active
+/// local seated session of `user`. `list` runs only for that fallback.
 fn decide(
     pid: PidSession,
-    service: &str,
     user: &str,
     list: impl FnOnce() -> Result<Vec<SessionInfo>, SeatError>,
 ) -> Result<(), SeatError> {
     match pid {
         PidSession::Found(session) if session.local_seated() => Ok(()),
         PidSession::Found(_) => Err(SeatError::NotLocal),
-        PidSession::NoSession if service == POLKIT_SERVICE => {
+        PidSession::NoSession => {
             let found = list()?
                 .iter()
                 .any(|session| session.user == user && session.local_seated() && session.active);
@@ -84,7 +81,6 @@ fn decide(
                 Err(SeatError::NoSession)
             }
         }
-        PidSession::NoSession => Err(SeatError::NoSession),
     }
 }
 
@@ -113,13 +109,13 @@ async fn check_async(ppid: u32, env: &PamEnv) -> Result<(), SeatError> {
     };
 
     // Resolved before `decide` so the fallback's bus calls can be awaited.
-    let sessions = if pid == PidSession::NoSession && env.service == POLKIT_SERVICE {
+    let sessions = if pid == PidSession::NoSession {
         list_user_sessions(&conn, &env.user).await
     } else {
         Ok(vec![])
     };
 
-    decide(pid, &env.service, &env.user, || sessions)
+    decide(pid, &env.user, || sessions)
 }
 
 fn bus(err: impl fmt::Display) -> SeatError {
@@ -220,44 +216,34 @@ mod tests {
 
     #[test]
     fn local_seated_pid_session_is_accepted() {
-        assert_eq!(
-            decide(found(false, "seat0"), "sudo", "jesse", no_list),
-            Ok(())
-        );
+        assert_eq!(decide(found(false, "seat0"), "jesse", no_list), Ok(()));
     }
 
     #[test]
     fn remote_pid_session_is_refused() {
-        let result = decide(found(true, "seat0"), "sudo", "jesse", no_list);
+        let result = decide(found(true, "seat0"), "jesse", no_list);
 
         assert_eq!(result, Err(SeatError::NotLocal));
     }
 
     #[test]
     fn seatless_pid_session_is_refused() {
-        let result = decide(found(false, ""), "sudo", "jesse", no_list);
+        let result = decide(found(false, ""), "jesse", no_list);
 
         assert_eq!(result, Err(SeatError::NotLocal));
     }
 
     #[test]
-    fn remote_pid_session_under_polkit_has_no_fallback() {
-        let result = decide(found(true, "seat0"), POLKIT_SERVICE, "jesse", no_list);
-
-        assert_eq!(result, Err(SeatError::NotLocal));
-    }
-
-    #[test]
-    fn polkit_falls_back_to_an_active_local_seated_session_of_the_user() {
+    fn no_pid_session_falls_back_to_an_active_local_seated_session_of_the_user() {
         let list = || Ok(vec![session("jesse", false, "seat0", true)]);
 
-        let result = decide(PidSession::NoSession, POLKIT_SERVICE, "jesse", list);
+        let result = decide(PidSession::NoSession, "jesse", list);
 
         assert_eq!(result, Ok(()));
     }
 
     #[test]
-    fn polkit_fallback_rejects_unsuitable_sessions() {
+    fn fallback_rejects_unsuitable_sessions() {
         let sessions = [
             session("other", false, "seat0", true),
             session("jesse", true, "seat0", true),
@@ -268,14 +254,14 @@ mod tests {
         for rejected in sessions {
             let list = || Ok(vec![rejected]);
 
-            let result = decide(PidSession::NoSession, POLKIT_SERVICE, "jesse", list);
+            let result = decide(PidSession::NoSession, "jesse", list);
 
             assert_eq!(result, Err(SeatError::NoSession));
         }
     }
 
     #[test]
-    fn polkit_fallback_accepts_one_good_session_among_bad_ones() {
+    fn fallback_accepts_one_good_session_among_bad_ones() {
         let list = || {
             Ok(vec![
                 session("jesse", true, "seat0", true),
@@ -283,24 +269,17 @@ mod tests {
             ])
         };
 
-        let result = decide(PidSession::NoSession, POLKIT_SERVICE, "jesse", list);
+        let result = decide(PidSession::NoSession, "jesse", list);
 
         assert_eq!(result, Ok(()));
     }
 
     #[test]
-    fn polkit_fallback_passes_on_a_list_failure() {
+    fn fallback_passes_on_a_list_failure() {
         let list = || Err(SeatError::Bus("gone".into()));
 
-        let result = decide(PidSession::NoSession, POLKIT_SERVICE, "jesse", list);
+        let result = decide(PidSession::NoSession, "jesse", list);
 
         assert_eq!(result, Err(SeatError::Bus("gone".into())));
-    }
-
-    #[test]
-    fn other_services_get_no_fallback() {
-        let result = decide(PidSession::NoSession, "sudo", "jesse", no_list);
-
-        assert_eq!(result, Err(SeatError::NoSession));
     }
 }
