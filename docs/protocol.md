@@ -26,7 +26,7 @@ An approval request.
  "cmd":"sudo pacman -Syu","iat":1765558800,"exp":1765558830}
 ```
 
-- `cmd` can be `null`, for example for polkit. The host truncates it to 512 bytes before serializing.
+- `tty` and `cmd` can be `null` or left out, for example for polkit. The host truncates `cmd` to 512 bytes before serializing.
 - `exp - iat` is `timeout_secs` from the host config, 30 by default.
 
 ### `cancel`
