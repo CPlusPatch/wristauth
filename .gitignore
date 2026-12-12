@@ -1,0 +1,8 @@
+target/
+result
+result-*
+*.jks
+*.keystore
+local.properties
+.gradle/
+build/
