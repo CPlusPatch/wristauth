@@ -6,3 +6,4 @@ result-*
 local.properties
 .gradle/
 build/
+.kotlin/
