@@ -17,6 +17,7 @@ use wristauth_proto::{Auth, AuthResp, Cancel, DOMAIN, Message, Nonce, Verdict, p
 
 const HOST_ID: &str = "desktop";
 const TOKEN: &str = "tk_test";
+const CMD: &str = "sudo ls /root";
 
 struct Server {
     child: Child,
@@ -80,6 +81,7 @@ impl Server {
         let (auths, cancels) = self.pushed();
 
         assert_eq!(auths.len(), 1);
+        assert_eq!(auths[0].cmd.as_deref(), Some(CMD));
         assert_eq!(cancels.len(), 1);
         assert_eq!(cancels[0].nonce, auths[0].nonce);
         assert_eq!(cancels[0].host_id, HOST_ID);
@@ -211,6 +213,7 @@ fn run(server: &Server, timeout_secs: u64, spki: &[u8]) -> (Result<Outcome, Erro
         &env(),
         spki,
         &ntfy::agent(),
+        Some(CMD.into()),
     );
 
     (result, start.elapsed())
@@ -325,7 +328,13 @@ fn unreachable_ntfy_is_an_error() {
     let base = format!("http://127.0.0.1:{}", free_port());
     let start = Instant::now();
 
-    let result = authenticate(&config(&base, 5), &env(), &spki(&key(7)), &ntfy::agent());
+    let result = authenticate(
+        &config(&base, 5),
+        &env(),
+        &spki(&key(7)),
+        &ntfy::agent(),
+        None,
+    );
 
     assert!(matches!(result, Err(Error::Http(_))), "{result:?}");
     assert!(start.elapsed() < Duration::from_secs(3));
@@ -422,7 +431,13 @@ fn reconnects_when_the_stream_ends_early() {
     let base = spawn_flaky_ntfy();
     let start = Instant::now();
 
-    let result = authenticate(&config(&base, 5), &env(), &spki(&key(7)), &ntfy::agent());
+    let result = authenticate(
+        &config(&base, 5),
+        &env(),
+        &spki(&key(7)),
+        &ntfy::agent(),
+        None,
+    );
     let elapsed = start.elapsed();
 
     assert!(matches!(result, Ok(Outcome::Denied)), "{result:?}");

@@ -42,6 +42,7 @@ pub fn authenticate(
     env: &PamEnv,
     spki: &[u8],
     agent: &Agent,
+    cmd: Option<String>,
 ) -> Result<Outcome, Error> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(Error::Random)?;
@@ -58,7 +59,7 @@ pub fn authenticate(
         user: env.user.clone(),
         service: env.service.clone(),
         tty: env.tty.clone(),
-        cmd: None,
+        cmd,
         iat,
         exp: iat + cfg.timeout_secs,
     })

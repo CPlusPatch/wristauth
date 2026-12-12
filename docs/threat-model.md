@@ -48,3 +48,7 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 ```
 
 Then run `systemctl daemon-reload`. The rest of the sandbox stays in place.
+
+## Logs
+
+`wristauth-pam` logs to syslog with facility `authpriv`. Read it with `journalctl -t wristauth-pam`. Logs never contain ntfy URLs or tokens.

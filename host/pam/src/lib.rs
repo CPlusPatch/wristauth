@@ -1,5 +1,6 @@
 //! Core of `wristauth-pam`, the binary PAM runs through `pam_exec.so`.
 
+pub mod cmd;
 pub mod config;
 pub mod env;
 mod error;
@@ -70,5 +71,11 @@ pub fn try_run_with(
         return Err(Error::NoKey(env.user));
     };
 
-    authenticate(&cfg, &env, &spki, &ntfy::agent())
+    let cmd = if env.service == "sudo" {
+        cmd::of_parent()
+    } else {
+        None
+    };
+
+    authenticate(&cfg, &env, &spki, &ntfy::agent(), cmd)
 }
