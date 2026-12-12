@@ -12,7 +12,7 @@ use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 use p256::pkcs8::EncodePublicKey;
 use serde_json::json;
-use wristauth_pam::{Config, Error, Outcome, PamEnv, authenticate, ntfy};
+use wristauth_pam::{Config, Error, Interrupt, Outcome, PamEnv, authenticate, ntfy};
 use wristauth_proto::{Auth, AuthResp, Cancel, DOMAIN, Message, Nonce, Verdict, parse};
 
 const HOST_ID: &str = "desktop";
@@ -214,6 +214,7 @@ fn run(server: &Server, timeout_secs: u64, spki: &[u8]) -> (Result<Outcome, Erro
         spki,
         &ntfy::agent(),
         Some(CMD.into()),
+        &Interrupt::inert(),
     );
 
     (result, start.elapsed())
@@ -334,6 +335,7 @@ fn unreachable_ntfy_is_an_error() {
         &spki(&key(7)),
         &ntfy::agent(),
         None,
+        &Interrupt::inert(),
     );
 
     assert!(matches!(result, Err(Error::Http(_))), "{result:?}");
@@ -437,6 +439,7 @@ fn reconnects_when_the_stream_ends_early() {
         &spki(&key(7)),
         &ntfy::agent(),
         None,
+        &Interrupt::inert(),
     );
     let elapsed = start.elapsed();
 

@@ -8,6 +8,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ureq::Agent;
 use wristauth_proto::{Auth, AuthResp, Cancel, Message, Nonce, Verdict, parse, verify};
 
+use crate::signal::Interrupt;
 use crate::{Config, Error, PamEnv, log, ntfy};
 
 const PUBLISH_TIMEOUT: Duration = Duration::from_secs(5);
@@ -43,6 +44,7 @@ pub fn authenticate(
     spki: &[u8],
     agent: &Agent,
     cmd: Option<String>,
+    interrupt: &Interrupt,
 ) -> Result<Outcome, Error> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(Error::Random)?;
@@ -75,9 +77,12 @@ pub fn authenticate(
         deadline,
     };
 
+    // Armed before the push, so a signal while it's in flight still cancels.
+    interrupt.arm(req.canceller());
+
     let result = req.run();
 
-    req.cancel();
+    interrupt.fire();
 
     result
 }
@@ -175,23 +180,24 @@ impl Request<'_> {
         }
     }
 
-    fn cancel(&self) {
+    /// An owned cancel push, so a signal handler thread can send it.
+    fn canceller(&self) -> impl FnOnce() + Send + 'static {
         let body = Message::Cancel(Cancel {
             host_id: self.cfg.host_id.clone(),
             nonce: self.nonce,
         })
         .to_json();
-        let push = &self.cfg.push;
-        let sent = ntfy::publish(
-            self.agent,
-            &push.endpoint,
-            push.token.as_deref(),
-            &body,
-            CANCEL_TIMEOUT,
-        );
+        let agent = self.agent.clone();
+        let endpoint = self.cfg.push.endpoint.clone();
+        let token = self.cfg.push.token.clone();
+        let tag = self.tag.clone();
 
-        if let Err(err) = sent {
-            log::warn(format_args!("request {}: cancel failed: {err}", self.tag));
+        move || {
+            let sent = ntfy::publish(&agent, &endpoint, token.as_deref(), &body, CANCEL_TIMEOUT);
+
+            if let Err(err) = sent {
+                log::warn(format_args!("request {tag}: cancel failed: {err}"));
+            }
         }
     }
 }

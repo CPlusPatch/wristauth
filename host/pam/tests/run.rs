@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use wristauth_pam::seat::SeatError;
-use wristauth_pam::{Error, try_run_with};
+use wristauth_pam::{Error, Interrupt, try_run_with};
 
 fn vars() -> Vec<(OsString, OsString)> {
     [
@@ -64,6 +64,7 @@ fn required_seat_check_failure_propagates() {
         &keys,
         |_| {},
         |_| Err(Error::Seat(SeatError::NotLocal)),
+        &Interrupt::inert(),
     );
 
     assert!(
@@ -87,6 +88,7 @@ fn seat_check_is_skipped_when_not_required() {
 
             Ok(())
         },
+        &Interrupt::inert(),
     );
 
     assert!(!called.get());
@@ -96,7 +98,7 @@ fn seat_check_is_skipped_when_not_required() {
 fn missing_key_fails_without_network() {
     let (config, keys) = setup("nokey", false);
 
-    let result = try_run_with(vars(), &config, &keys, |_| {}, seat_ok);
+    let result = try_run_with(vars(), &config, &keys, |_| {}, seat_ok, &Interrupt::inert());
 
     assert!(
         matches!(&result, Err(Error::NoKey(user)) if user == "jesse"),
@@ -109,7 +111,14 @@ fn watchdog_gets_the_timeout_plus_five_seconds() {
     let (config, keys) = setup("watchdog", true);
     let mut limit = None;
 
-    let _ = try_run_with(vars(), &config, &keys, |d| limit = Some(d), seat_ok);
+    let _ = try_run_with(
+        vars(),
+        &config,
+        &keys,
+        |d| limit = Some(d),
+        seat_ok,
+        &Interrupt::inert(),
+    );
 
     assert_eq!(limit, Some(Duration::from_secs(17)));
 }
@@ -126,6 +135,7 @@ fn rejected_environment_fails_before_reading_the_config() {
         &missing,
         |_| panic!("watchdog started"),
         seat_ok,
+        &Interrupt::inert(),
     );
 
     assert!(matches!(result, Err(Error::Env(_))), "{result:?}");

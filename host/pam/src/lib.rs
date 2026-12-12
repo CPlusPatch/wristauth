@@ -9,6 +9,7 @@ pub mod key;
 pub mod log;
 pub mod ntfy;
 pub mod seat;
+pub mod signal;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -20,6 +21,7 @@ pub use env::PamEnv;
 pub use error::Error;
 pub use flow::{Outcome, authenticate};
 pub use key::load_key;
+pub use signal::Interrupt;
 
 /// Seconds past `timeout_secs` before main's watchdog exits 1.
 const WATCHDOG_SLACK_SECS: u64 = 5;
@@ -30,12 +32,18 @@ pub fn run(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
     watchdog: impl FnOnce(Duration),
 ) -> ExitCode {
+    let interrupt = Interrupt::install().unwrap_or_else(|err| {
+        log::warn(format_args!("cannot handle signals: {err}"));
+
+        Interrupt::inert()
+    });
     let result = try_run_with(
         vars,
         Path::new(CONFIG_PATH),
         Path::new(KEYS_DIR),
         watchdog,
         seat::check,
+        &interrupt,
     );
 
     match result {
@@ -49,14 +57,15 @@ pub fn run(
     }
 }
 
-/// `run` with the config path, keys directory and seat check given, so tests can replace them.
-/// `check_seat` runs only when the config requires a local seat.
+/// `run` with the config path, keys directory, seat check and signal handling given, so tests
+/// can replace them. `check_seat` runs only when the config requires a local seat.
 pub fn try_run_with(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
     config_path: &Path,
     keys_dir: &Path,
     watchdog: impl FnOnce(Duration),
     check_seat: impl FnOnce(&PamEnv) -> Result<(), Error>,
+    interrupt: &Interrupt,
 ) -> Result<Outcome, Error> {
     let env = PamEnv::from_vars(vars)?;
     let cfg = Config::load(config_path)?;
@@ -77,5 +86,5 @@ pub fn try_run_with(
         None
     };
 
-    authenticate(&cfg, &env, &spki, &ntfy::agent(), cmd)
+    authenticate(&cfg, &env, &spki, &ntfy::agent(), cmd, interrupt)
 }
