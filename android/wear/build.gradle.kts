@@ -30,5 +30,6 @@ dependencies {
     implementation(project(":proto"))
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
+    implementation(libs.play.services.wearable)
     implementation(libs.wear.compose.material3)
 }
