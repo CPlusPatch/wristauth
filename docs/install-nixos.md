@@ -24,7 +24,7 @@ Add the flake as an input and import the module:
 }
 ```
 
-Then configure it. The URLs are examples. See [ntfy.md](ntfy.md) for the topic and the tokens.
+Then configure it. The URLs are examples. The read token reads the response topic and the write token, handed to the watch, writes to it ([ntfy access control](https://docs.ntfy.sh/config/#access-control)).
 
 ```nix
 {
