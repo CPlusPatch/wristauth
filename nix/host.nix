@@ -55,4 +55,13 @@ in
     pname = "wristauth-sim";
     buildFeatures = [ "sim" ];
   };
+
+  # For the VM test only: its ntfy server speaks plain http.
+  wristauth-e2e = package rustPlatform {
+    pname = "wristauth-e2e";
+    buildFeatures = [
+      "sim"
+      "insecure-http"
+    ];
+  };
 }

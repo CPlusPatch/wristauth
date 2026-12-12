@@ -29,8 +29,12 @@ in
 {
   cargo-test = cargoCheck "cargo-test" {
     doCheck = true;
-    # The sim feature enables the enroll and test integration tests.
-    cargoTestFlags = [ "--all-features" ];
+    # The sim feature enables the enroll and test integration tests. Not insecure-http: it
+    # disables the https check under test.
+    cargoTestFlags = [
+      "--features"
+      "sim"
+    ];
     nativeCheckInputs = [ ntfy-sh ];
   };
 

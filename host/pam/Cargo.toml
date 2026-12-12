@@ -15,6 +15,10 @@ path = "src/main.rs"
 [lib]
 path = "src/lib.rs"
 
+[features]
+# Test only: also accept http:// ntfy URLs, for the NixOS VM test's server.
+insecure-http = []
+
 [dependencies]
 base64 = "0.23"
 getrandom = "0.4"

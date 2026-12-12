@@ -81,6 +81,11 @@ impl Config {
 
 /// Fails unless `url` starts with `https://`. `name` is the setting's name in messages.
 pub fn check_url(name: &str, url: &str) -> Result<(), Error> {
+    // The VM test's ntfy has no certificate the webpki roots would trust.
+    if cfg!(feature = "insecure-http") && url.starts_with("http://") {
+        return Ok(());
+    }
+
     if !url.starts_with("https://") {
         return Err(Error::Config(format!("{name} must start with https://")));
     }
@@ -189,6 +194,7 @@ write_token = "tk_write"
     }
 
     #[test]
+    #[cfg(not(feature = "insecure-http"))]
     fn rejects_non_https_urls() {
         let http_push = MINIMAL.replace("https://ntfy.example/upXXXX", "http://ntfy.example/up");
         let http_resp = MINIMAL.replace("https://ntfy.example/resp", "http://ntfy.example/resp");
