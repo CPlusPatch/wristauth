@@ -7,7 +7,7 @@ mod message;
 
 use std::fmt;
 
-pub use crypto::{fingerprint, verify};
+pub use crypto::{check_key, fingerprint, verify};
 pub use message::{Auth, AuthResp, Cancel, Enroll, EnrollResp, Message, Nonce, Verdict, parse};
 
 /// Domain separator prepended to signed messages.
