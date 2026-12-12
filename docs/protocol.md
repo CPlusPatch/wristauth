@@ -109,6 +109,8 @@ WRISTAUTH_WRITE_VECTORS=1 cargo test -p wristauth-proto --test gen_vectors
 
 Signing is deterministic, so regenerating gives the same bytes.
 
+The Kotlin parser accepts some JSON that Rust rejects: non-standard literals like `01` or `abc` in fields it ignores, lone surrogate escapes, and nesting deeper than 128 levels. Only the watch uses it, and the host checks signatures against its own bytes, so this can't approve anything.
+
 | Key | Content |
 | --- | --- |
 | `version` | Protocol version, `1`. |

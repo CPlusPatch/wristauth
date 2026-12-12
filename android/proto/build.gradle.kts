@@ -21,3 +21,10 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+val vectors = rootProject.file("../testvectors/v1.json")
+
+tasks.test {
+    inputs.file(vectors)
+    systemProperty("wristauth.vectors", vectors.absolutePath)
+}
