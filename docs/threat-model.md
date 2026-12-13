@@ -43,6 +43,10 @@ The fingerprint check proves the host stored the key the watch shows. Key attest
 
 Enroll doesn't check boot state, the bootloader lock, certificate dates or Google's revocation list, so watches with custom ROMs or root still enroll. A watch whose OS you don't trust can sign whatever it's asked to.
 
+## pam_faillock
+
+The wristauth line sits above `pam_faillock.so preauth`, so a watch approval works while faillock has locked the account. Approving still needs the watch, so this doesn't help anyone guessing passwords.
+
 ## polkit sandbox
 
 On systems that socket-activate `polkit-agent-helper@.service`, the unit sets `PrivateNetwork=yes` and `RestrictAddressFamilies=AF_UNIX`. `wristauth-pam` then can't reach ntfy, and polkit falls back to the password. To allow the network, add a drop-in at `/etc/systemd/system/polkit-agent-helper@.service.d/wristauth.conf`:

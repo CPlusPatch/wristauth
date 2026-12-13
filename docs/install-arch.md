@@ -48,6 +48,14 @@ auth       sufficient   pam_exec.so quiet seteuid /usr/lib/wristauth/wristauth-p
 5. Run `sudo wristauth enroll --endpoint <url>` and confirm the fingerprint matches the watch.
 6. Run `sudo wristauth test` to try a round trip without PAM.
 
+## Troubleshooting
+
+When the watch request times out and you then cancel the password prompt, `pam_faillock` counts a failure. Three in a row lock the account for 10 minutes. Clear the count with:
+
+```sh
+faillock --user "$USER" --reset
+```
+
 ## Uninstall
 
 Remove the PAM line (or restore the `.wristauth.bak` files), then run the following. Removing `/etc/wristauth` also deletes the enrolled keys.
