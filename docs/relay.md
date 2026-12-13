@@ -5,7 +5,7 @@ The `android/mobile` app receives the push from the host and forwards the bytes 
 ## Set up
 
 1. Install the ntfy Android app and point it at your server. It acts as the UnifiedPush distributor. If your server needs login to read `up*` topics, add your user in the app's settings.
-2. Install the wristauth relay app on the phone and the wristauth app on the watch.
+2. Install the wristauth relay app on the phone and the wristauth app on the watch ([Installing the Android apps](install-android.md)).
 3. Open the relay app and pick the ntfy app if it asks for a distributor.
 4. Copy the endpoint it shows. `wristauth enroll --endpoint` takes this URL.
 
