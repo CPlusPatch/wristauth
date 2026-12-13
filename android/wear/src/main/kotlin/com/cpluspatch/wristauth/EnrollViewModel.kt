@@ -61,7 +61,7 @@ class EnrollViewModel(application: Application) : AndroidViewModel(application) 
         job = viewModelScope.launch {
             val alias = Keys.alias(request.hostId, request.user)
             val pairing = Pairing(request.hostId, request.user, request.respUrl, request.respToken)
-            val spki = try {
+            val key = try {
                 withContext(Dispatchers.Default) {
                     Keys.generate(alias, request.nonce).also { Pairings(getApplication()).save(pairing) }
                 }
@@ -71,8 +71,8 @@ class EnrollViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch keyFailed(e)
             }
 
-            pendingBody = EnrollResp(request.hostId, request.nonce, spki, emptyList()).toJson()
-            pendingFingerprint = fingerprint(spki)
+            pendingBody = EnrollResp(request.hostId, request.nonce, key.spki, key.attestation).toJson()
+            pendingFingerprint = fingerprint(key.spki)
             post()
         }
     }

@@ -17,8 +17,11 @@ object Keys {
 
     fun alias(hostId: String, user: String) = "wristauth:$hostId:$user"
 
-    /** Replaces any key under [alias] and returns the new public key as SPKI. */
-    fun generate(alias: String, nonce: ByteArray): ByteArray =
+    /** A new public key as SPKI and its attestation chain as certificate DER, leaf first. */
+    class Generated(val spki: ByteArray, val attestation: List<ByteArray>)
+
+    /** Replaces any key under [alias], attesting [nonce] as the challenge. */
+    fun generate(alias: String, nonce: ByteArray): Generated =
         try {
             generate(alias, nonce, strongBox = true)
         } catch (e: StrongBoxUnavailableException) {
@@ -40,7 +43,7 @@ object Keys {
         return signature.sign()
     }
 
-    private fun generate(alias: String, nonce: ByteArray, strongBox: Boolean): ByteArray {
+    private fun generate(alias: String, nonce: ByteArray, strongBox: Boolean): Generated {
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
@@ -51,7 +54,10 @@ object Keys {
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, PROVIDER)
         generator.initialize(spec)
 
-        return generator.generateKeyPair().public.encoded
+        val spki = generator.generateKeyPair().public.encoded
+        val chain = keyStore().getCertificateChain(alias) ?: throw KeyStoreException("no attestation chain")
+
+        return Generated(spki, chain.map { it.encoded })
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
