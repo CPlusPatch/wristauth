@@ -71,7 +71,7 @@ The watch POSTs these to `resp_url` with `Authorization: Bearer <resp_token>`.
  "spki":"<SubjectPublicKeyInfo DER b64u>","attestation":["<cert DER b64u>", "..."]}
 ```
 
-`attestation` is the Keystore certificate chain for the key. Until attestation verification is implemented, the watch sends `[]`.
+`attestation` is the Keystore certificate chain for the key, leaf first, with the enroll `nonce` as the attestation challenge. The host checks it as described in [Host verification of `enroll_resp`](#host-verification-of-enroll_resp).
 
 ## Fingerprint
 
@@ -89,6 +89,19 @@ The first 6 bytes of `SHA-256(spki_der)`, as lowercase hex grouped `xxxx-xxxx-xx
 
 Each invocation uses a fresh nonce and the host keeps no state between invocations, so an old response can't be replayed.
 
+## Host verification of `enroll_resp`
+
+`wristauth enroll` ignores an `enroll_resp` whose `host_id` or `nonce` doesn't match, or whose `attestation` fails any of these checks, and keeps waiting:
+
+1. The last certificate's public key is a pinned [Google attestation root](https://developer.android.com/privacy-and-security/security-key-attestation#root_certificate) (the RSA root or the 2025 P-384 root).
+2. Each certificate is signed by the next one.
+3. The key attestation extension (`1.3.6.1.4.1.11129.2.1.17`) is in the leaf and in no other certificate.
+4. The leaf's public key equals `spki`.
+5. Both security levels are TEE or StrongBox, `attestationChallenge` equals the enroll `nonce` and `unlockedDeviceRequired` is set.
+6. `attestationApplicationId` lists a signing certificate digest equal to `[attestation] app_cert_sha256`.
+
+The extension format is in the [AOSP attestation docs](https://source.android.com/docs/security/features/keystore/attestation#schema). `--no-attestation` skips these checks.
+
 ## Signature malleability
 
 Given a valid signature `(r, s)`, anyone can compute a second valid one, `(r, n - s)`. Both verify. This doesn't matter here: a signature only approves the one nonce it was made for, and the host accepts the first valid one. Android Keystore doesn't promise low-S output, so rejecting high-S would reject some genuine approvals.
@@ -97,7 +110,14 @@ Given a valid signature `(r, s)`, anyone can compute a second valid one, `(r, n 
 
 UnifiedPush and ntfy limit push payloads to about 4 KiB. An `auth` message with a 512-byte `cmd` stays under 3500 bytes, and the test vectors check this.
 
-An `enroll_resp` with a full attestation chain is larger than 4 KiB. How it gets delivered is still open, so `attestation` is empty for now.
+An `enroll_resp` with its attestation chain is about 5 KB. ntfy turns a body over [`message-size-limit`](https://docs.ntfy.sh/config/#message-limits) (4096 bytes by default) into an attachment, or rejects it when attachments are off. The host reads only inline messages, so raise the limit on the server that holds the response topic:
+
+```yaml
+# server.yml
+message-size-limit: "16K"
+```
+
+Push payloads to the phone stay small, so UnifiedPush isn't affected.
 
 ## Test vectors
 

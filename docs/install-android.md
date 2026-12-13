@@ -37,6 +37,12 @@ nix run .#sign-apks -- signed
 
 In fish, use `set -x NAME value` instead of `export`.
 
+Hosts check that the watch app is signed with this key at enrollment. Print its digest and put it in `[attestation] app_cert_sha256` on each host:
+
+```sh
+apksigner verify --print-certs signed/wristauth-wear-release.apk | grep 'SHA-256'
+```
+
 ## Install
 
 ```sh

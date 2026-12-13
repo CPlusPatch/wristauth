@@ -48,7 +48,7 @@ Then configure it. The URLs are examples. The read token reads the response topi
 | `settings.require_local_seat` | `true` | Only ask for sessions on a local seat. |
 | `pushTokenFile` | `null` | File with `push.token`, if the push endpoint needs one. |
 
-Other keys, like `[attestation]`, go in `settings` and are written as given.
+Other keys go in `settings` and are written as given. Enroll needs `settings.attestation.app_cert_sha256`, the digest of the key that signed the watch app ([install-android.md](install-android.md#sign)), and a raised `message-size-limit` on the ntfy server ([protocol.md](protocol.md#message-size)).
 
 ## Config file
 

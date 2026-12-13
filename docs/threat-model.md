@@ -37,6 +37,12 @@ The parent often has no session at all. polkit 127+ can run `polkit-agent-helper
 
 If logind can't be reached or answers anything else, the request is refused and PAM falls back to the password.
 
+## Enrollment
+
+The fingerprint check proves the host stored the key the watch shows. Key attestation also proves that this key lives in the watch's TEE or StrongBox, needs an unlocked device and belongs to a wristauth APK signed with your key ([checks](protocol.md#host-verification-of-enroll_resp)). Without it, someone who controls ntfy and shows you a matching fingerprint some other way could enroll a key they hold.
+
+Enroll doesn't check boot state, the bootloader lock, certificate dates or Google's revocation list, so watches with custom ROMs or root still enroll. A watch whose OS you don't trust can sign whatever it's asked to.
+
 ## polkit sandbox
 
 On systems that socket-activate `polkit-agent-helper@.service`, the unit sets `PrivateNetwork=yes` and `RestrictAddressFamilies=AF_UNIX`. `wristauth-pam` then can't reach ntfy, and polkit falls back to the password. To allow the network, add a drop-in at `/etc/systemd/system/polkit-agent-helper@.service.d/wristauth.conf`:

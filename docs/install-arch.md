@@ -42,9 +42,11 @@ auth       sufficient   pam_exec.so quiet seteuid /usr/lib/wristauth/wristauth-p
 ## Configure and enroll
 
 1. Fill in `[response]` in `/etc/wristauth/config.toml` with your response topic URL, a token that can read it and a token the watch uses to write to it ([ntfy access control](https://docs.ntfy.sh/config/#access-control)).
-2. Open the phone app and copy its endpoint URL. If your server denies anonymous writes to `up*` topics, set `[push] token` to a token that can write to that topic.
-3. Run `sudo wristauth enroll --endpoint <url>` and confirm the fingerprint matches the watch.
-4. Run `sudo wristauth test` to try a round trip without PAM.
+2. Set `[attestation] app_cert_sha256` to the digest of the key that signed the watch app ([install-android.md](install-android.md#sign)).
+3. Raise `message-size-limit` on the ntfy server so the watch's answer fits ([protocol.md](protocol.md#message-size)).
+4. Open the phone app and copy its endpoint URL. If your server denies anonymous writes to `up*` topics, set `[push] token` to a token that can write to that topic.
+5. Run `sudo wristauth enroll --endpoint <url>` and confirm the fingerprint matches the watch.
+6. Run `sudo wristauth test` to try a round trip without PAM.
 
 ## Uninstall
 
