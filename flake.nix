@@ -22,6 +22,7 @@
         };
       # AGP 9.5's default build-tools.
       buildToolsVersion = "36.0.0";
+      androidFor = system: (pkgsFor system).callPackage ./nix/android.nix { inherit buildToolsVersion; };
     in
     {
       checks = forAllSystems (
@@ -47,6 +48,14 @@
             pkgs.lib.filterAttrs (name: _: name == "cargo-test" || name == "proto-kotlin") self.checks.${system}
           );
         }
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          inherit (androidFor system)
+            apk-wear-debug
+            apk-mobile-debug
+            apk-wear-release
+            apk-mobile-release
+            ;
+        }
       );
 
       apps = forAllSystems (
@@ -65,7 +74,21 @@
           # Run from the repo root: the script writes nix/gradle-deps.json relative to the working directory.
           update-gradle-deps = {
             type = "app";
-            program = "${self.checks.x86_64-linux.proto-kotlin.mitmCache.updateScript}";
+            program = "${(androidFor system).apks.mitmCache.updateScript}";
+          };
+
+          sign-apks = {
+            type = "app";
+            program = nixpkgs.lib.getExe (
+              (pkgsFor system).callPackage ./nix/sign-apks.nix {
+                inherit buildToolsVersion;
+                inherit (androidFor system)
+                  apk-wear-release
+                  apk-mobile-release
+                  ;
+                androidSdkRoot = (androidFor system).sdkRoot;
+              }
+            );
           };
         }
       );

@@ -28,6 +28,7 @@ let
       JAVA_HOME = pkgs.jdk21.home;
       # Gradle's aapt2 from Maven is dynamically linked and does not run on NixOS or in the sandbox.
       shellHook = ''
+        export PATH="${sdkRoot}/build-tools/${buildToolsVersion}:$PATH"
         export GRADLE_OPTS="''${GRADLE_OPTS:-} -Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/${buildToolsVersion}/aapt2"
       '';
     };
