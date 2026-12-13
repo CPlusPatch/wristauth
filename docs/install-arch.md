@@ -34,10 +34,10 @@ On a rerun, the binaries are replaced. The config, the drop-in and PAM files tha
 To edit PAM yourself, add this line above the first `auth` line in `/etc/pam.d/sudo` and `/etc/pam.d/polkit-1`:
 
 ```text
-auth       sufficient   pam_exec.so quiet seteuid /usr/lib/wristauth/wristauth-pam
+auth       sufficient   pam_exec.so quiet stdout seteuid /usr/lib/wristauth/wristauth-pam
 ```
 
-`sufficient` means a watch approval skips the password, and anything else falls through to it. `seteuid` runs `wristauth-pam` as root, so it can read the `0600` config and the user can't ptrace it.
+`sufficient` means a watch approval skips the password, and anything else falls through to it. `stdout` shows "Waiting for your watch" in the terminal while the request is open. `seteuid` runs `wristauth-pam` as root, so it can read the `0600` config and the user can't ptrace it.
 
 ## Configure and enroll
 

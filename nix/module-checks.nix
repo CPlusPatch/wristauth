@@ -71,7 +71,7 @@ in
         writer = lib.getExe good.security.wristauth.configWriter;
         pamSudo = pamFile "sudo";
         pamPolkit = pamFile "polkit-1";
-        pamLine = "auth sufficient ${good.security.pam.package}/lib/security/pam_exec.so quiet seteuid ${good.security.wristauth.package}/lib/wristauth/wristauth-pam";
+        pamLine = "auth sufficient ${good.security.pam.package}/lib/security/pam_exec.so quiet stdout seteuid ${good.security.wristauth.package}/lib/wristauth/wristauth-pam";
       }
       ''
         for file in $pamSudo $pamPolkit; do

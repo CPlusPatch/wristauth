@@ -218,6 +218,7 @@ in
             modulePath = "${config.security.pam.package}/lib/security/pam_exec.so";
             args = [
               "quiet"
+              "stdout"
               "seteuid"
               "${cfg.package}/lib/wristauth/wristauth-pam"
             ];

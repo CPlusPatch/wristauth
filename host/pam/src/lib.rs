@@ -12,6 +12,7 @@ pub mod seat;
 pub mod signal;
 
 use std::ffi::OsString;
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -86,5 +87,17 @@ pub fn try_run_with(
         None
     };
 
+    notify_waiting(cfg.timeout_secs);
+
     authenticate(&cfg, &env, &spki, &ntfy::agent(), cmd, interrupt)
+}
+
+/// Tells the user the watch was asked. pam_exec's `stdout` option shows each line as a PAM info
+/// message; without it, stdout is /dev/null.
+fn notify_waiting(timeout_secs: u64) {
+    let line = format!("Waiting for your watch (password prompt after {timeout_secs} s)");
+
+    if let Err(err) = writeln!(io::stdout(), "{line}") {
+        log::warn(format_args!("cannot show the waiting notice: {err}"));
+    }
 }

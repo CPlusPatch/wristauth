@@ -2,7 +2,7 @@
 # WRISTAUTH_STATIC is set by install-host-arch.nix.
 
 pam_bin=/usr/lib/wristauth/wristauth-pam
-pam_line="auth       sufficient   pam_exec.so quiet seteuid $pam_bin"
+pam_line="auth       sufficient   pam_exec.so quiet stdout seteuid $pam_bin"
 dropin=/etc/systemd/system/polkit-agent-helper@.service.d/wristauth.conf
 dropin_text='[Service]
 PrivateNetwork=no

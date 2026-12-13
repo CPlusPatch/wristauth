@@ -39,6 +39,7 @@ with subtest("denied falls back to the password at once"):
     run_sudo("deny")
     begin = time.monotonic()
     host.wait_until_tty_matches("1", prompt("deny"))
+    assert "Waiting for your watch (password prompt after" in host.get_tty_text("1")
     elapsed = time.monotonic() - begin
     assert elapsed < TIMEOUT - 2, f"deny took {elapsed:.1f}s"
     host.send_chars("alicepw\n")
