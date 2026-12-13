@@ -4,12 +4,14 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONException
 import org.json.JSONObject
 
 class Pairing(
@@ -18,6 +20,10 @@ class Pairing(
     val respUrl: String,
     val respToken: String,
 )
+
+class PairedHost(val hostId: String, val user: String) {
+    val alias = Keys.alias(hostId, user)
+}
 
 /** Where each host's response URL and token live. The token is encrypted with a Keystore key. */
 class Pairings(context: Context) {
@@ -42,6 +48,25 @@ class Pairings(context: Context) {
             json.getString("resp_url"),
             decrypt(json.getString("resp_token")),
         )
+    }
+
+    /** Every pairing's host and user, without decrypting tokens. Unreadable entries are skipped. */
+    fun list(): List<PairedHost> =
+        prefs.all.values.mapNotNull { value ->
+            try {
+                val json = JSONObject(value as String)
+                PairedHost(json.getString("host_id"), json.getString("user"))
+            } catch (e: JSONException) {
+                Log.w(TAG, "skipping unreadable pairing: ${e.javaClass.simpleName}")
+                null
+            } catch (e: ClassCastException) {
+                Log.w(TAG, "skipping unreadable pairing: ${e.javaClass.simpleName}")
+                null
+            }
+        }.sortedWith(compareBy({ it.hostId }, { it.user }))
+
+    fun remove(alias: String) {
+        prefs.edit { remove(alias) }
     }
 
     private fun encrypt(plain: String): String {

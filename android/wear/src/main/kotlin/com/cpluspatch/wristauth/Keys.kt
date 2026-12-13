@@ -27,6 +27,8 @@ object Keys {
 
     fun exists(alias: String): Boolean = keyStore().containsAlias(alias)
 
+    fun delete(alias: String) = keyStore().deleteEntry(alias)
+
     /** Signs `DOMAIN || raw` and returns a DER signature. Throws GeneralSecurityException, for example while the watch is locked. */
     fun sign(alias: String, raw: ByteArray): ByteArray {
         val key = keyStore().getKey(alias, null) as? PrivateKey ?: throw KeyStoreException("no signing key")

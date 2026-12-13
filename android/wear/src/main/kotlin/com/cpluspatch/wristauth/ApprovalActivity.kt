@@ -23,6 +23,7 @@ class ApprovalActivity : ComponentActivity() {
             val raw = intent.getByteArrayExtra(EXTRA_AUTH)
             val auth = parseAuth(raw)?.takeUnless { millisUntil(it.exp) <= 0 }
             viewModel.load(auth, raw, auth?.findPairing(this))
+            if (intent.getBooleanExtra(EXTRA_APPROVE, false)) viewModel.approve()
         }
 
         viewModel.nonce?.let { nonce ->
@@ -59,5 +60,6 @@ class ApprovalActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_AUTH = "com.cpluspatch.wristauth.AUTH"
+        const val EXTRA_APPROVE = "com.cpluspatch.wristauth.APPROVE"
     }
 }

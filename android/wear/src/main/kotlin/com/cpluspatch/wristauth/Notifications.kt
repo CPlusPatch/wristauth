@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.util.Log
 import com.cpluspatch.wristauth.proto.Auth
 import com.cpluspatch.wristauth.proto.Enroll
@@ -84,6 +85,20 @@ object Notifications {
             .setAutoCancel(true)
             // A timeout of 0 means none, so an already past exp still gets a short one.
             .setTimeoutAfter(millisUntil(auth.exp).coerceAtLeast(1))
+
+        if (Settings(context).inlineApprove) {
+            val approve = PendingIntent.getActivity(
+                context,
+                id + 1,
+                // Its own action keeps this PendingIntent distinct from every tap intent.
+                Intent(open).setAction(ApprovalActivity.EXTRA_APPROVE).putExtra(ApprovalActivity.EXTRA_APPROVE, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val icon = Icon.createWithResource(context, R.drawable.ic_check)
+            builder.addAction(
+                Notification.Action.Builder(icon, context.getString(R.string.approval_approve), approve).build(),
+            )
+        }
 
         // Android 14+ grants full-screen intents to non-call apps only if the user allows it.
         if (manager.canUseFullScreenIntent()) builder.setFullScreenIntent(tap, true)

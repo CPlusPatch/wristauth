@@ -12,6 +12,13 @@
     <string name="main_notifications_off">Notifications are off, so requests from hosts can\'t reach you.</string>
     <string name="main_allow_notifications">Allow notifications</string>
     <string name="main_fullscreen_show">Show requests full screen</string>
+    <string name="main_hosts_header">Paired hosts</string>
+    <string name="main_hosts_empty">No paired hosts. Run sudo wristauth enroll on a host to pair.</string>
+    <string name="main_settings_header">Settings</string>
+    <string name="main_inline_approve">Approve from notification</string>
+    <string name="main_inline_approve_hint">Adds Approve to request notifications.</string>
+    <string name="main_unpair_title">Unpair %1$s for %2$s?</string>
+    <string name="main_unpair_text">The host still trusts this watch\'s key until you run sudo wristauth keys remove %1$s on it.</string>
 
     <string name="enroll_prompt">Pair with %1$s for user %2$s?</string>
     <string name="enroll_pair">Pair</string>
