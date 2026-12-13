@@ -27,7 +27,9 @@ required-features = ["sim"]
 clap = { version = "4.6", features = ["derive"] }
 getrandom = "0.4"
 p256 = { version = "0.14", optional = true, features = ["ecdsa", "pkcs8"] }
+ring = "0.17"
 toml_edit = "0.25"
+x509-cert = { version = "0.3", default-features = false }
 wristauth-pam = { path = "../pam" }
 wristauth-proto = { path = "../proto" }
 

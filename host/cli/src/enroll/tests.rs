@@ -31,6 +31,7 @@ fn args<'a>(endpoint: &'a str, host_id: Option<&'a str>) -> Args<'a> {
         user: "jesse",
         endpoint,
         host_id,
+        no_attestation: true,
     }
 }
 
@@ -174,27 +175,120 @@ fn plain_http_endpoint_is_refused() {
     assert_eq!(fs::read_to_string(&path).unwrap(), CONFIG);
 }
 
+fn accepted(body: &str, host_id: &str, nonce: Nonce) -> Option<Vec<u8>> {
+    match answer(body, host_id, nonce, None, &mut Vec::new()).unwrap() {
+        Answer::Key(spki) => Some(spki),
+        _ => None,
+    }
+}
+
 #[test]
 fn only_a_matching_valid_answer_is_accepted() {
     let key = valid_key();
 
     assert_eq!(
-        answer(&resp("desk", nonce(), key.clone()), "desk", nonce()),
+        accepted(&resp("desk", nonce(), key.clone()), "desk", nonce()),
         Some(key.clone())
     );
     assert_eq!(
-        answer(&resp("other", nonce(), key.clone()), "desk", nonce()),
+        accepted(&resp("other", nonce(), key.clone()), "desk", nonce()),
         None
     );
     assert_eq!(
-        answer(&resp("desk", Nonce([5; 32]), key), "desk", nonce()),
+        accepted(&resp("desk", Nonce([5; 32]), key), "desk", nonce()),
         None
     );
     assert_eq!(
-        answer(&resp("desk", nonce(), vec![1, 2]), "desk", nonce()),
+        accepted(&resp("desk", nonce(), vec![1, 2]), "desk", nonce()),
         None
     );
-    assert_eq!(answer("not json", "desk", nonce()), None);
+    assert_eq!(accepted("not json", "desk", nonce()), None);
+}
+
+#[test]
+fn an_answer_with_a_bad_chain_is_ignored_when_attestation_is_required() {
+    let body = resp("desk", nonce(), valid_key());
+    let mut out = Vec::new();
+
+    let found = answer(&body, "desk", nonce(), Some(&[0; 32]), &mut out).unwrap();
+
+    assert_eq!(found, Answer::Rejected);
+    assert!(
+        String::from_utf8(out)
+            .unwrap()
+            .starts_with("ignored an answer: ")
+    );
+}
+
+#[test]
+fn an_answer_for_another_request_is_silently_skipped_when_attestation_is_required() {
+    let body = resp("other", nonce(), valid_key());
+    let mut out = Vec::new();
+
+    let found = answer(&body, "desk", nonce(), Some(&[0; 32]), &mut out).unwrap();
+
+    assert_eq!(found, Answer::Other);
+    assert!(out.is_empty());
+}
+
+#[test]
+fn the_timeout_error_depends_on_whether_an_answer_was_rejected() {
+    assert_eq!(no_answer(true), "no valid answer from the watch");
+    assert!(no_answer(false).contains("message-size-limit"));
+}
+
+#[test]
+fn sha256_hex_is_64_plain_hex_digits() {
+    let hex = "00ff".repeat(16);
+
+    assert_eq!(parse_sha256(&hex).unwrap()[..2], [0x00, 0xff]);
+    assert_eq!(parse_sha256(&hex.to_uppercase()), parse_sha256(&hex));
+    assert_eq!(parse_sha256(&hex[1..]), None);
+    assert_eq!(parse_sha256(&format!("{hex}00")), None);
+    assert_eq!(parse_sha256(&"+f".repeat(32)), None);
+    assert_eq!(parse_sha256(&"00:".repeat(21)), None);
+    assert_eq!(parse_sha256(&"é".repeat(32)), None);
+}
+
+#[test]
+fn attestation_must_be_configured_unless_skipped() {
+    let (path, cfg) = setup("no-attestation", CONFIG);
+    let required = Args {
+        no_attestation: false,
+        ..args("https://ntfy.example/...", None)
+    };
+    let mut out = Vec::new();
+
+    let result = enroll(
+        &required,
+        cfg,
+        &path,
+        &path,
+        &ntfy::agent(),
+        &mut "".as_bytes(),
+        &mut out,
+    );
+
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("set [attestation] app_cert_sha256")
+    );
+    assert!(out.is_empty());
+
+    let skipped = app_cert_sha256(
+        &args("x", None),
+        &Config::parse(CONFIG).unwrap(),
+        &path,
+        &mut out,
+    );
+
+    assert_eq!(skipped.unwrap(), None);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "warning: not checking the watch's key attestation\n"
+    );
 }
 
 #[test]

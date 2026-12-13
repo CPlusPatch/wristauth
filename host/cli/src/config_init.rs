@@ -64,7 +64,8 @@ read_token = "{PLACEHOLDER_TOKEN}"
 # Token handed to the watch at enrollment so it can write to the topic.
 write_token = "{PLACEHOLDER_TOKEN}"
 
-# Pins the watch app's signing certificate.
+# SHA-256 of the watch app's signing certificate, in hex. Enrolling checks the watch's key
+# attestation against it.
 # [attestation]
 # app_cert_sha256 = "..."
 "#

@@ -1,7 +1,7 @@
 //! `wristauth enroll`: pairs a user's watch key with this host.
 
 use std::fs;
-use std::io::{BufRead, Write};
+use std::io::{self, BufRead, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,7 @@ use wristauth_pam::{Config, load_key};
 use wristauth_proto::{Enroll, Message, Nonce, check_key, fingerprint, parse};
 
 use crate::Result;
+use crate::attest::{self, Expected};
 use crate::config_init::{PLACEHOLDER_TOKEN, PLACEHOLDER_URL};
 use crate::util::{confirm, create_dir, unix_now, write_atomic};
 
@@ -24,6 +25,8 @@ pub struct Args<'a> {
     pub user: &'a str,
     pub endpoint: &'a str,
     pub host_id: Option<&'a str>,
+    /// Accept the watch's key without checking its key attestation.
+    pub no_attestation: bool,
 }
 
 /// Loads the config, with a hint when it doesn't exist yet.
@@ -59,6 +62,7 @@ pub fn enroll(
         return Err(format!("fill in [response] in {} first", config_path.display()).into());
     }
 
+    let app_cert = app_cert_sha256(args, &cfg, config_path, output)?;
     let cfg = update_config(args, cfg, config_path, input, output)?;
     let mut nonce = [0u8; 32];
 
@@ -90,15 +94,29 @@ pub fn enroll(
         "Waiting for the watch to accept (up to 5 minutes)..."
     )?;
 
+    let mut rejected = false;
     let spki = ntfy::watch(
         agent,
         &cfg.response.url,
         Some(&cfg.response.read_token),
         now.saturating_sub(SINCE_SLACK_SECS),
         Instant::now() + Duration::from_secs(WAIT_SECS),
-        |body| Ok(answer(body, &cfg.host_id, nonce)),
+        // A failed write ends the wait as a value, since the callback can only return ntfy errors.
+        |body| {
+            Ok(
+                match answer(body, &cfg.host_id, nonce, app_cert.as_ref(), output) {
+                    Ok(Answer::Key(spki)) => Some(Ok(spki)),
+                    Ok(Answer::Rejected) => {
+                        rejected = true;
+                        None
+                    }
+                    Ok(Answer::Other) => None,
+                    Err(err) => Some(Err(err)),
+                },
+            )
+        },
     )?
-    .ok_or("no answer from the watch")?;
+    .ok_or_else(|| no_answer(rejected))??;
     let print = fingerprint(&spki);
 
     if !confirm(input, output, &format!("Does the watch show {print}?"))? {
@@ -111,18 +129,95 @@ pub fn enroll(
     Ok(())
 }
 
-/// The key in an `enroll_resp` for this request.
-fn answer(body: &str, host_id: &str, nonce: Nonce) -> Option<Vec<u8>> {
-    let Ok(Message::EnrollResp(resp)) = parse(body.as_bytes()) else {
-        return None;
-    };
+/// The SHA-256 the watch app's signing certificate must have, or `None` with `--no-attestation`.
+fn app_cert_sha256(
+    args: &Args,
+    cfg: &Config,
+    config_path: &Path,
+    output: &mut impl Write,
+) -> Result<Option<[u8; 32]>> {
+    if args.no_attestation {
+        writeln!(output, "warning: not checking the watch's key attestation")?;
 
-    // The attestation is not checked yet.
-    if resp.host_id != host_id || resp.nonce != nonce || check_key(&resp.spki).is_err() {
+        return Ok(None);
+    }
+
+    let hex = cfg.attestation.as_ref().map(|a| a.app_cert_sha256.as_str());
+
+    match hex.and_then(parse_sha256) {
+        Some(digest) => Ok(Some(digest)),
+        None => Err(format!(
+            "set [attestation] app_cert_sha256 (64 hex digits) in {}, or pass --no-attestation",
+            config_path.display()
+        )
+        .into()),
+    }
+}
+
+fn parse_sha256(hex: &str) -> Option<[u8; 32]> {
+    if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
 
-    Some(resp.spki)
+    let mut digest = [0; 32];
+
+    for (byte, pair) in digest.iter_mut().zip(hex.as_bytes().chunks(2)) {
+        *byte = u8::from_str_radix(str::from_utf8(pair).ok()?, 16).ok()?;
+    }
+
+    Some(digest)
+}
+
+/// What a message on the response topic means for this enrollment.
+#[derive(Debug, PartialEq, Eq)]
+enum Answer {
+    Key(Vec<u8>),
+    /// The answer for this request failed the attestation check and was reported.
+    Rejected,
+    Other,
+}
+
+fn no_answer(rejected: bool) -> &'static str {
+    if rejected {
+        return "no valid answer from the watch";
+    }
+
+    "no answer from the watch. If the watch said it paired, the ntfy server likely refused the \
+~5 KB answer: raise message-size-limit (see docs/protocol.md)"
+}
+
+/// The key in an `enroll_resp` for this request. An answer that fails the attestation check is
+/// reported and skipped, like any other message that is not the answer.
+fn answer(
+    body: &str,
+    host_id: &str,
+    nonce: Nonce,
+    app_cert_sha256: Option<&[u8; 32]>,
+    output: &mut impl Write,
+) -> io::Result<Answer> {
+    let Ok(Message::EnrollResp(resp)) = parse(body.as_bytes()) else {
+        return Ok(Answer::Other);
+    };
+
+    if resp.host_id != host_id || resp.nonce != nonce || check_key(&resp.spki).is_err() {
+        return Ok(Answer::Other);
+    }
+
+    if let Some(app_cert_sha256) = app_cert_sha256 {
+        let expected = Expected {
+            challenge: &nonce.0,
+            app_cert_sha256,
+            spki: &resp.spki,
+        };
+
+        if let Err(err) = attest::verify(&resp.attestation, &expected) {
+            writeln!(output, "ignored an answer: {err}")?;
+
+            return Ok(Answer::Rejected);
+        }
+    }
+
+    Ok(Answer::Key(resp.spki))
 }
 
 fn store(keys_dir: &Path, user: &str, spki: &[u8], output: &mut impl Write) -> Result<()> {

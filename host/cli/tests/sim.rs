@@ -117,6 +117,7 @@ fn run_enroll(server: &Server, paths: &Paths, answer: &str) -> (wristauth_cli::R
             user: "jesse",
             endpoint: &endpoint,
             host_id: None,
+            no_attestation: true,
         },
         cfg,
         &paths.config,

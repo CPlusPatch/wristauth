@@ -35,6 +35,9 @@ enum Command {
         /// Replaces the host id in the config.
         #[arg(long)]
         host_id: Option<String>,
+        /// Skip checking the watch's key attestation. Not recommended.
+        #[arg(long)]
+        no_attestation: bool,
     },
     /// Send a test request to the watch, the way sudo would.
     Test {
@@ -122,6 +125,7 @@ fn run(cli: Cli) -> Result<()> {
             endpoint,
             user,
             host_id,
+            no_attestation,
         } => {
             require_root()?;
             let sudo_user = std::env::var("SUDO_USER").ok();
@@ -130,6 +134,7 @@ fn run(cli: Cli) -> Result<()> {
                 user: &user,
                 endpoint: &endpoint,
                 host_id: host_id.as_deref(),
+                no_attestation,
             };
 
             enroll::enroll(

@@ -1,5 +1,6 @@
 //! Core of `wristauth`, the host admin tool.
 
+pub mod attest;
 pub mod config_init;
 pub mod enroll;
 pub mod keys;
