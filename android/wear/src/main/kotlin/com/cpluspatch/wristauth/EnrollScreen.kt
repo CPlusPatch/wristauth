@@ -1,10 +1,14 @@
 package com.cpluspatch.wristauth
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,7 +22,6 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.EdgeButton
@@ -51,6 +54,11 @@ fun EnrollScreen(
     }
 
     ScreenScaffold(listState, edgeButton = edgeButton) { padding ->
+        if (state == EnrollState.Working) {
+            Working(R.string.enroll_working)
+            return@ScreenScaffold
+        }
+
         TransformingLazyColumn(state = listState, contentPadding = padding) {
             when (state) {
                 EnrollState.Invalid -> body(spec, R.string.enroll_invalid)
@@ -65,25 +73,23 @@ fun EnrollScreen(
                     button(spec, R.string.enroll_replace, onReplace)
                     button(spec, R.string.enroll_cancel, onClose, primary = false)
                 }
-                EnrollState.Working -> working(spec, R.string.enroll_working)
+                EnrollState.Working -> Unit
                 is EnrollState.Done -> {
                     title(spec, R.string.enroll_done_title)
                     item {
-                        Card(
+                        // Not a Card: its minimum height leaves the one-line code off-center.
+                        Text(
+                            text = state.fingerprint,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding)
-                                .transformedHeight(this, spec),
-                            transformation = SurfaceTransformation(spec),
-                        ) {
-                            Text(
-                                text = state.fingerprint,
-                                modifier = Modifier.fillMaxWidth(),
-                                fontFamily = FontFamily.Monospace,
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        }
+                                .transformedContainer(this, spec)
+                                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
+                                .padding(vertical = 12.dp),
+                            fontFamily = FontFamily.Monospace,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.titleLarge,
+                        )
                     }
                     body(spec, R.string.enroll_done_body)
                 }
@@ -130,14 +136,16 @@ private fun TransformingLazyColumnScope.body(spec: TransformationSpec, @StringRe
     )
 }
 
-private fun TransformingLazyColumnScope.working(spec: TransformationSpec, @StringRes label: Int) = item {
-    Column(
-        modifier = Modifier.fillMaxWidth().transformedContainer(this, spec),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator(modifier = Modifier.size(40.dp))
-        Text(text = stringResource(label), style = MaterialTheme.typography.titleMedium)
+@Composable
+private fun Working(@StringRes label: Int) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(40.dp))
+            Text(text = stringResource(label), style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
